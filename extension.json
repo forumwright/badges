@@ -1,0 +1,10 @@
+{
+    "id": "forumwright-badges",
+    "name": "Badges",
+    "version": "1.0.0",
+    "description": "Badges people earn or are given, with a page of their own and a place on each profile.",
+    "requires": { "forumwright": "^0.1" },
+    "autoload": { "Forumwright\\Badges\\": "src" },
+    "icon": "medal",
+    "color": "#a85800"
+}

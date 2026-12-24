@@ -1,0 +1,43 @@
+{
+    "name": "forumwright/badges",
+    "description": "Badges people earn or are given, with a page of their own and a place on each profile.",
+    "type": "forumwright-extension",
+    "license": "MIT",
+    "authors": [{ "name": "Forumwright" }],
+    "require": {
+        "php": "^8.3",
+        "forumwright/core": "^0.1"
+    },
+    "homepage": "https://forumwright.com",
+    "support": {
+        "issues": "https://community.forumwright.com/t/bugs",
+        "forum": "https://community.forumwright.com/",
+        "source": "https://github.com/forumwright/badges"
+    },
+    "autoload": {
+        "psr-4": { "Forumwright\\Badges\\": "src/" }
+    },
+    "extra": {
+        "forumwright": {
+            "name": "Badges",
+            "requires": "^0.1",
+            "icon": "medal",
+            "color": "#a85800",
+            "kind": "community",
+            "adds": [
+                "Twelve drawn badges to start with, and your own",
+                "Eight rules that give them, or give one by hand with a few words on why",
+                "A page with every badge and the people who have it",
+                "A Badges tab on each profile, and a short moment when somebody earns one",
+                "Two permissions: give badges, and make and change badges"
+            ],
+            "data": [
+                "We keep who has which badge, since when, who gave it and why.",
+                "Members can download what’s theirs. When an account is erased, its badges go. Badges it gave to others stay, without its name.",
+                "Nothing is sent to other sites."
+            ]
+        }
+    },
+    "minimum-stability": "alpha",
+    "prefer-stable": true
+}
