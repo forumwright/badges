@@ -12,6 +12,6 @@ final class Start extends BaseExtender
     public function register(Application $app, Extension $extension): void
     {
         $app->scoped(Shelf::class);
-        $app->scoped(Beside::class); // see extend.php
+        $app->scoped(Beside::class);
     }
 }

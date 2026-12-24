@@ -1,6 +1,6 @@
 {
     "name": "forumwright/badges",
-    "description": "Badges people earn or are given, with a page of their own and a place on each profile.",
+    "description": "The first extension: small thank-yous people earn or are given.",
     "type": "forumwright-extension",
     "license": "MIT",
     "authors": [{ "name": "Forumwright" }],
@@ -28,6 +28,7 @@
                 "Twelve drawn badges to start with, and your own",
                 "Eight rules that give them, or give one by hand with a few words on why",
                 "A page with every badge and the people who have it",
+                "A badge beside each name, a shelf on profiles and a link in the menu (Forumwright 0.1.0-alpha.339 and newer)",
                 "A Badges tab on each profile, and a short moment when somebody earns one",
                 "Two permissions: give badges, and make and change badges"
             ],

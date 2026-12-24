@@ -2,8 +2,11 @@
 
 namespace Forumwright\Badges;
 
+use Forumwright\Extend\Notification;
+use Forumwright\Extend\View;
 use Forumwright\Members\Mutes;
 use Forumwright\Models\User;
+use Forumwright\Notifications\Tell;
 use Forumwright\Settings\Settings;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -78,10 +81,16 @@ final class Shelf
         app(Settings::class)->set('forumwright-badges.any', Badge::query()->where('enabled', true)->exists());
     }
 
-    /** Whether this package brings what stands beside names (see extend.php). Without it nobody is asked to choose that. */
+    /** Whether this Forumwright has a place beside names. Without it nobody is asked to choose what stands there. */
     public static function besideNames(): bool
     {
-        return class_exists(Beside::class);
+        return method_exists(View::class, 'besideNames');
+    }
+
+    /** Whether badges can stand in the bell: Forumwright has to know notifications of extensions, and the package has to bring ours. */
+    public static function inBell(): bool
+    {
+        return class_exists(Notification::class) && class_exists(Tell::class) && class_exists(BadgeNews::class);
     }
 
     /** How many badges may stand beside a name. */

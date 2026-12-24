@@ -22,6 +22,7 @@ use Forumwright\Extend\Schedule;
 use Forumwright\Extend\Settings;
 use Forumwright\Extend\View;
 use Forumwright\Models\User;
+use Forumwright\View\Slots;
 use Illuminate\Console\Scheduling\Schedule as Scheduler;
 
 $here = [
@@ -71,16 +72,20 @@ $here = [
     }),
 ];
 
-// Four places Forumwright gets next: beside a name, under a profile's head, in the menu, and in the bell. Their classes and views are
-// left out of the package (.gitattributes) until they've been tried on a Forumwright that has the places.
-if (method_exists(View::class, 'besideNames') && class_exists(Beside::class)) {
-    $here[] = (new View)->besideNames(fn (array $ids): array => app(Beside::class)->names($ids, auth()->user()));
-    $here[] = (new View)->slot('profile.under_head', 'badges::slots.under-head')->slot('layout.footer', 'badges::slots.card');
+// Places newer versions of Forumwright have. On an older one Badges does without them, and nothing mentions them: so it can be updated
+// before Forumwright or after it.
+if (Shelf::besideNames()) {
+    $here[] = (new View)
+        ->besideNames(fn (array $ids): array => app(Beside::class)->names($ids, auth()->user()))
+        ->slot('layout.footer', 'badges::slots.card');
 }
-if (class_exists(Menu::class) && class_exists(Beside::class)) {
+if (in_array('profile.under_head', Slots::NAMES, true)) {
+    $here[] = (new View)->slot('profile.under_head', 'badges::slots.under-head');
+}
+if (class_exists(Menu::class)) {
     $here[] = (new Menu)->link('badges::messages.title', route: 'badges.index', when: fn (?User $reader): bool => app(Shelf::class)->inMenu($reader));
 }
-if (class_exists(Notification::class) && class_exists(BadgeNews::class)) {
+if (Shelf::inBell()) { // its class isn't in the package yet
     $here[] = (new Notification)->kind('earned', label: 'badges::messages.notify', help: 'badges::messages.notify_help', icon: 'medal', color: '#a85800', email: true, push: true, lines: BadgeNews::class);
 }
 

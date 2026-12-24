@@ -80,7 +80,7 @@ final class Giver
      */
     private function tell(array $history, bool $before): void
     {
-        if (! class_exists(Tell::class) || ! class_exists(BadgeNews::class)) {
+        if (! Shelf::inBell()) {
             return; // no notifications for extensions yet
         }
         if ($before) {

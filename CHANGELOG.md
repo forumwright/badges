@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+New, on Forumwright 0.1.0-alpha.339 and newer:
+
+- **A badge beside each name**, in discussions, replies and lists of people. Point at it and a small card says what it is; a tap opens the badge. Members pick which one it is. Until they do, it's their newest, and for what they earned all at once the highest.
+- **Up to three beside a name**, if you want: Admin → Badges → Settings.
+- **A shelf on profiles**, right under the head.
+- **A link in the main menu.** There's a switch for it in the settings.
+
+On an older Forumwright everything stays as it was. The new things show up by themselves once you update it.
+
 ## 1.0.0
 
 The first version.

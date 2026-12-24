@@ -11,12 +11,19 @@
 - **Twelve drawn badges to start with**, and as many of your own as you like.
 - **Eight rules** that give a badge by itself: posts, replies, discussions started, best answers, reactions, years as a member, courses finished, and the size of a group somebody runs.
 - **Bronze, silver and gold**, so there's always a next one.
+- **A badge beside each name**, in discussions and lists of people, a shelf on every profile, and a link in the menu. That needs Forumwright 0.1.0-alpha.339 or newer.
 - **Badges you give by hand**, for what no rule can see.
 - **A page for every badge**, with the people who have it, and a Badges tab on profiles.
-- **Each member decides** which of their badges show. How far they are is only for them.
+- **Each member decides** which of their badges show, and which one stands beside their name. How far they are is only for them.
 - **A history for your team:** who earned, gave or took back what, and why.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/one-dark.webp"><img src="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/one.webp" alt="One badge, Problem solver: its three levels, how far you are, and the people who have it" width="860"></picture></p>
+
+## Beside every name
+
+The badge somebody is proudest of stands beside their name. Point at it, and a small card says what it is. On a phone, a tap opens it.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/names-dark.webp"><img src="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/names.webp" alt="A discussion: a small badge beside each name, and the card that opens when you point at one" width="860"></picture></p>
 
 ## Make your own
 
@@ -42,7 +49,7 @@ Then turn it on under **Admin → Extensions** and open **Admin → Badges**. Ta
 
 Badges needs Forumwright's scheduled task, the cron job from the installation. Without it, badges can only be given by hand.
 
-Members find all badges at `/badges`.
+Members find all badges at `/badges`, or in the menu.
 
 ## Who may do what
 

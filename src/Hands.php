@@ -28,7 +28,7 @@ final class Hands
                 $this->order($to, [$held->id, ...$this->placed($to)->modelKeys()]);
             }
             $this->note($badge, $to, 'given', $level, $words, $by);
-            if (class_exists(Tell::class) && class_exists(BadgeNews::class)) {
+            if (Shelf::inBell()) {
                 app(Tell::class)->member($to->id, BadgeNews::KIND, about: $badge->id.':'.$level, by: $by);
             }
             if ($own->moment) {
