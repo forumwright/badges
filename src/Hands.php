@@ -7,7 +7,12 @@ use Forumwright\Notifications\Tell;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
 
-/** Giving a badge by hand and taking one back, and what a member chooses to show. Whoever calls this has checked the permission. */
+/**
+ * Giving a badge by hand and taking one back, and what a member chooses to show. Whoever calls this has checked the permission.
+ *
+ * Every step here writes first and looks then. So two people at once wait for each other, on SQLite too: it knows no "for update", and
+ * whoever looks first there is turned away when it comes to writing.
+ */
 final class Hands
 {
     public function __construct(private readonly ConnectionInterface $db, private readonly Giver $giver) {}
@@ -16,13 +21,13 @@ final class Hands
     public function give(Badge $badge, User $to, int $level, ?string $words, User $by): bool
     {
         $given = $this->db->transaction(function () use ($badge, $to, $level, $words, $by): bool {
+            $this->db->table('forumwright_badges_members')->insertOrIgnore(['user_id' => $to->id]); // not counted yet
             $held = Held::query()->where('badge_id', $badge->id)->where('user_id', $to->id)->lockForUpdate()->first();
             if ($held !== null && $held->taken_at === null && $held->level >= $level) {
                 return false;
             }
             $held ??= new Held(['badge_id' => $badge->id, 'user_id' => $to->id]);
             $held->forceFill(['level' => $level, 'since' => now(), 'given_by' => $by->id, 'words' => $words, 'taken_at' => null, 'seen' => false])->save();
-            $this->db->table('forumwright_badges_members')->insertOrIgnore(['user_id' => $to->id]); // not counted yet
             $own = $this->db->table('forumwright_badges_members')->where('user_id', $to->id)->first(['chose', 'moment']);
             if (! $own->chose) {
                 $this->order($to, [$held->id, ...$this->placed($to)->modelKeys()]);
@@ -36,7 +41,7 @@ final class Hands
             }
 
             return true;
-        });
+        }, 3); // nothing leaves the database before it's through, so it may be tried again
         Shelf::forgetCounts();
 
         return $given;
@@ -46,11 +51,35 @@ final class Hands
     public function take(Held $held, ?string $why, User $by): void
     {
         $this->db->transaction(function () use ($held, $why, $by): void {
-            $held->forceFill(['taken_at' => now(), 'place' => null, 'seen' => true])->save();
+            if (Held::query()->now()->whereKey($held->id)->update(['taken_at' => now(), 'place' => null, 'seen' => true]) === 0) {
+                return; // somebody else just did
+            }
             $this->order($held->user, $this->placed($held->user)->modelKeys());
             $this->note($held->badge, $held->user, 'taken', $held->level, $why, $by);
-        });
+        }, 3);
         Shelf::forgetCounts();
+    }
+
+    /**
+     * A course's badge back to somebody it was taken from: with the day they earned it, and one line in their bell. To nobody else, so it
+     * stays true that whoever has it finished the course. The team's own are simply given again.
+     *
+     * @return bool false when there's nothing to give back
+     */
+    public function giveBack(Badge $badge, User $to, User $by): bool
+    {
+        $done = $badge->ofCourse() && $this->db->transaction(function () use ($badge, $to, $by): bool {
+            if (Held::query()->where('badge_id', $badge->id)->where('user_id', $to->id)->whereNotNull('taken_at')->update(['taken_at' => null, 'seen' => true]) === 0) {
+                return false;
+            }
+            $this->note($badge, $to, 'given', 0, null, $by);
+            Shelf::inBell() && app(Tell::class)->members([$to->id], BadgeNews::KIND, about: $badge->id.':0');
+
+            return true;
+        }, 3);
+        Shelf::forgetCounts();
+
+        return $done;
     }
 
     /**
@@ -76,9 +105,9 @@ final class Hands
     public function hide(Held $held, bool $hide): void
     {
         $this->db->transaction(function () use ($held, $hide): void {
-            $held->forceFill(['hidden' => $hide, 'place' => $hide ? null : $held->place])->save();
+            Held::query()->now()->whereKey($held->id)->update(['hidden' => $hide] + ($hide ? ['place' => null] : [])); // its place as it is now, not as the page knew it
             $this->order($held->user, $this->placed($held->user)->modelKeys());
-        });
+        }, 3);
         Shelf::forgetCounts();
     }
 

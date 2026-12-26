@@ -19,10 +19,11 @@ final class MembersData extends BaseExtender
             ->table('forumwright_badges_held', ['user_id' => Data::DELETE, 'given_by' => Data::CLEAR])
             ->table('forumwright_badges_members', ['user_id' => Data::DELETE])
             ->table('forumwright_badges_history', ['user_id' => Data::DELETE, 'by_id' => Data::CLEAR])
+            ->table('forumwright_badges_courses', ['made_by' => Data::CLEAR])
             ->notAbout('The badges themselves.', 'forumwright_badges')
             ->notAbout('Numbers of posts to look at again, for ten minutes or until they’re approved.', 'forumwright_badges_again')
             ->during(self::forgetTheName(...))
-            ->inDownload('badges/', 'forumwright_badges_held', 'forumwright_badges_members')
+            ->inDownload('badges/', 'forumwright_badges_held', 'forumwright_badges_members', 'forumwright_badges_courses')
             ->notInDownload('What happened with each badge, for the team. The badges themselves are in the download.', 'forumwright_badges_history');
     }
 
@@ -48,20 +49,24 @@ final class MembersData extends BaseExtender
             $day = fn (?string $at): ?string => $at === null ? null : (string) \Illuminate\Support\Carbon::parse($at)->toIso8601String();
             $level = fn (int $n): ?string => Badge::LEVELS[$n] ?? null;
             $badges = Badge::query()->pluck('name', 'id');
+            $courses = CourseBadge::query()->whereNotNull('badge_id')->whereIn('badge_id', DB::table('forumwright_badges_held')->where('user_id', $me)->select('badge_id'))->with('of')->get()->keyBy('badge_id')->map(fn (CourseBadge $c) => $c->title());
             $mine = $given = [];
             foreach (DB::table('forumwright_badges_held')->where('user_id', $me)->lazyById(500) as $h) {
-                $mine[] = ['badge' => $badges[$h->badge_id], 'level' => $level((int) $h->level), 'since' => $day($h->since), 'given_by_the_team' => $h->given_by !== null,
+                $mine[] = ['badge' => $badges[$h->badge_id], 'level' => $level((int) $h->level), 'since' => $day($h->since), ...($courses->has($h->badge_id) ? ['for_finishing' => $courses[$h->badge_id]] : []), 'given_by_the_team' => $h->given_by !== null,
                     'beside_your_name' => $h->place === null ? null : (int) $h->place, 'hidden' => (bool) $h->hidden, 'taken_back' => $day($h->taken_at)];
             }
             foreach (DB::table('forumwright_badges_held as h')->join('users as u', 'u.id', '=', 'h.user_id')->where('h.given_by', $me)->whereNull('u.anonymized_at')
                 ->select(['h.id', 'h.badge_id', 'h.level', 'h.since', 'h.words', 'u.handle'])->lazyById(500, 'h.id', 'id') as $h) {
                 $given[] = ['badge' => $badges[$h->badge_id], 'level' => $level((int) $h->level), 'to' => '@'.$h->handle, 'on' => $day($h->since), 'your_words' => $h->words];
             }
+            $made = DB::table('forumwright_badges_courses as c')->join('forumwright_badges as b', 'b.id', '=', 'c.badge_id')->leftJoin('courses as k', 'k.id', '=', 'c.course_id')
+                ->where('c.made_by', $me)->orderBy('c.id')->get(['b.name as badge', 'b.line as sentence', 'k.title as course'])->map(fn (object $row): array => (array) $row)->all();
             $counted = (array) DB::table('forumwright_badges_members')->where('user_id', $me)->first();
             $numbers = $counted === [] ? null : array_intersect_key($counted, array_flip(Rule::columns())) + ['counted' => $day($counted['counted_at']), 'celebrate_new_badges' => (bool) $counted['moment']];
             $write = fn (string $name, array $what) => $what !== [] && $export->zip->addFromString('badges/'.$name, (string) json_encode($what, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
             $write('badges.json', $mine);
             $write('given-to-others.json', $given);
+            $write('made-for-courses.json', $made);
             $write('numbers.json', $numbers ?? []);
         });
     }

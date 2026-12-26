@@ -17,4 +17,14 @@ final class TakeController
 
         return redirect()->to($held->badge->url())->with('status', __('badges::messages.taken', ['badge' => $held->badge->name, 'name' => $held->user->display_name]));
     }
+
+    /** A course's badge, back to somebody it was taken from. */
+    public function back(Request $request, Hands $hands, string $badge): RedirectResponse
+    {
+        $data = $request->validate(['member' => ['required', 'integer']]);
+        $held = Held::query()->whereNotNull('taken_at')->where('badge_id', (int) $badge)->where('user_id', $data['member'])->with(['badge', 'user'])->firstOrFail();
+        abort_unless($hands->giveBack($held->badge, $held->user, $request->user()), 404);
+
+        return redirect()->to($held->badge->url())->with('status', __('badges::messages.course.returned', ['badge' => $held->badge->name, 'name' => $held->user->display_name]));
+    }
 }

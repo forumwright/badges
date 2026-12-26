@@ -4,6 +4,7 @@ namespace Forumwright\Badges\Admin;
 
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Forumwright\Admin\Hero;
 use Forumwright\Badges\Badge;
 use Forumwright\Badges\Drawing;
 use Forumwright\Badges\Files;
@@ -17,7 +18,9 @@ use Livewire\WithFileUploads;
 /** Making a badge, or changing one. The preview is the real drawing, made by the server after every click. */
 final class MakeBadge extends Page
 {
-    use WithFileUploads;
+    use Places, WithFileUploads;
+
+    private const ICON = 'medal';
 
     protected string $view = 'badges::admin.make';
 
@@ -53,14 +56,9 @@ final class MakeBadge extends Page
     /** @var array<int, int|string|null> 0: without levels; 1 to 3: bronze, silver, gold */
     public array $at = [0 => 1, 1 => 25, 2 => 250, 3 => 1000];
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->can('badges.manage') ?? false;
-    }
-
     public function mount(): void
     {
-        $badge = is_numeric(request()->query('badge')) ? Badge::query()->findOrFail((int) request()->query('badge')) : null;
+        $badge = is_numeric(request()->query('badge')) ? Badge::query()->teams()->findOrFail((int) request()->query('badge')) : null;
         if ($badge === null) {
             return;
         }
@@ -157,10 +155,23 @@ final class MakeBadge extends Page
         $shelf = app(Shelf::class);
 
         return [
+            'hero' => $this->id === null ? $this->hero('Make a badge of your own', 'A shape, a color and a picture. Then say how people get it.', null,
+                [['v' => count(Drawing::art()['shapes']), 't' => 'shapes'], ['v' => count(Drawing::art()['pictures']), 't' => 'pictures, or your own'], ['v' => count(Rule::cases()), 't' => 'ways to earn it']]) : $this->now(Badge::query()->findOrFail($this->id)),
             'draw' => fn (int $level, bool $small = false, bool $off = false): string => 'data:image/svg+xml;base64,'.base64_encode(Drawing::svg($this->shape, $color, $this->picture, $level, $small, $off, $own)),
             'art' => Drawing::art(), 'hex' => $color, 'shows' => $this->levels ? [1, 2, 3] : [0], 'hasOwn' => $own !== null,
             'would' => $this->auto && $steps !== null ? $shelf->would(Rule::from($this->rule), $steps) : null, 'wrong' => $this->auto && $steps === null,
             'counted' => $this->auto ? $shelf->counted() : [0, 0], 'whole' => app(Rounds::class)->whole(),
         ];
+    }
+
+    /** What's saved, not what somebody is trying out below. */
+    private function now(Badge $badge): Hero
+    {
+        $by = app(Shelf::class)->counts()[$badge->id] ?? [];
+        $n = array_sum($by);
+        $rings = array_map(fn (int $level, string $name): array => ['v' => Hero::short($by[$level] ?? 0), 't' => $name], array_keys(Badge::LEVELS), Badge::LEVELS);
+
+        return $this->hero($badge->name, trans_choice('{0} Nobody has it yet.|{1} One person has it. They get its new look too.|[2,*] :n people have it. They get its new look too.', $n, ['n' => number_format($n)]), $badge->enabled ? ['ok', 'On'] : ['off', 'Off'],
+            $badge->levels ? $rings : [['v' => Hero::short($n), 't' => $n === 1 ? 'person' : 'people']]);
     }
 }

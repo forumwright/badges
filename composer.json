@@ -6,7 +6,8 @@
     "authors": [{ "name": "Forumwright" }],
     "require": {
         "php": "^8.3",
-        "forumwright/core": "^0.1"
+        "ext-intl": "*",
+        "forumwright/core": "^0.1.1"
     },
     "homepage": "https://forumwright.com",
     "support": {
@@ -20,20 +21,22 @@
     "extra": {
         "forumwright": {
             "name": "Badges",
-            "requires": "^0.1",
+            "requires": "^0.1.1",
             "icon": "medal",
             "color": "#a85800",
             "kind": "community",
             "adds": [
                 "Twelve drawn badges to start with, and your own",
                 "Eight rules that give them, or give one by hand with a few words on why",
+                "A badge for finishing a course, made by whoever teaches it",
                 "A page with every badge and the people who have it",
-                "A badge beside each name, a shelf on profiles and a link in the menu (Forumwright 0.1.0-alpha.339 and newer)",
+                "A badge beside each name, a shelf on profiles and a link in the menu",
+                "Word of a new badge in the bell and by email",
                 "A Badges tab on each profile, and a short moment when somebody earns one",
-                "Two permissions: give badges, and make and change badges"
+                "Three permissions: give badges, make and change badges, and make a badge for their own courses"
             ],
             "data": [
-                "We keep who has which badge, since when, who gave it and why.",
+                "We keep who has which badge, since when, who gave it and why, and who made a course’s badge.",
                 "Members can download what’s theirs. When an account is erased, its badges go. Badges it gave to others stay, without its name.",
                 "Nothing is sent to other sites."
             ]

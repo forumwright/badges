@@ -1,7 +1,7 @@
 {{-- Somebody's badges, and the words the newest given ones came with. $held: Shelf::of(). --}}
 <ul class="badges-shelf">
     @foreach ($held as $h)
-        <li><a href="{{ $h->badge->url() }}"><x-badges::medal :badge="$h->badge" :level="$h->level" size="84" /><b>{{ $h->badge->name }}</b><small>{{ $h->badge->levels ? __('badges::messages.level_'.\Forumwright\Badges\Badge::LEVELS[max(1, $h->level)]) : ($h->given_by !== null || $h->badge->rule === null ? __('badges::messages.given_on') : '') }}</small></a></li>
+        <li><a href="{{ $h->badge->url() }}"><x-badges::medal :badge="$h->badge" :level="$h->level" size="84" /><b>{{ $h->badge->name }}</b><small>{{ $h->badge->ofCourse() ? $h->badge->course?->title() : ($h->badge->levels ? __('badges::messages.level_'.\Forumwright\Badges\Badge::LEVELS[max(1, $h->level)]) : ($h->given_by !== null || $h->badge->rule === null ? __('badges::messages.given_on') : '')) }}</small></a></li>
     @endforeach
 </ul>
 @foreach ($held->whereNotNull('words')->sortByDesc('since')->take($words ?? 20)->load('giver:id,display_name,anonymized_at') as $h)

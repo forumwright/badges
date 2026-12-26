@@ -54,6 +54,20 @@
 .badges-hero .badges-note { font-size: 15.5px; display: flex; gap: 8px; align-items: center; max-inline-size: none; }
 .badges-note svg { flex: none; }
 
+/* The course a badge comes from. */
+.badges-from { display: inline-flex; align-items: center; gap: 13px; max-inline-size: 100%; box-sizing: border-box; margin-block-start: 22px; padding: 7px 20px 7px 7px; border-radius: 18px; background: #fff; color: #111a2e; text-decoration: none; text-align: start; line-height: 1.3; overflow-wrap: anywhere; } /* look: white on the dark band, in every theme */
+[dir='rtl'] .badges-from { padding: 7px 7px 7px 20px; }
+.badges-from :is(i, img) { flex: none; display: grid; place-items: center; inline-size: 62px; block-size: 46px; border-radius: 12px; object-fit: cover; color: #fff; font-style: normal; font-weight: 800; font-size: 21px; background: radial-gradient(120% 140% at 85% 0%, color-mix(in oklab, var(--c), #fff 25%) 0%, var(--c) 45%, #0b1530 100%); } /* look: the course’s color */
+.badges-from b { display: block; font-size: 16.5px; }
+.badges-from small { display: block; font-size: 13.5px; color: #4b5872; } /* look: on white */
+.badges-from svg { flex: none; margin-inline-start: 4px; transition: translate .15s; }
+a.badges-from:hover { background: #eef2fb; color: #111a2e; } /* look: on the dark band */
+a.badges-from:hover svg { translate: 3px 0; }
+[dir='rtl'] a.badges-from svg { scale: -1 1; }
+[dir='rtl'] a.badges-from:hover svg { translate: -3px 0; }
+.badges-course { font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
+.badges-course svg { display: inline; vertical-align: -3px; margin-inline-end: 6px; }
+
 /* Close to one, and all of them. */
 .badges-near { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-block-start: 14px; }
 .badges-near a { display: flex; align-items: center; gap: 15px; padding: 16px; color: inherit; text-decoration: none; background: linear-gradient(120deg, color-mix(in srgb, var(--b) 13%, var(--fw-surface)), var(--fw-surface) 70%); }
@@ -109,9 +123,16 @@
 .badges-to { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .badges-to > span { display: inline-flex; align-items: center; gap: 8px; min-block-size: 40px; padding-inline: 4px; border-radius: 99px; background: var(--fw-accent-soft); font-weight: 600; font-size: 15px; }
 .badges-to button { display: grid; place-items: center; inline-size: 34px; block-size: 34px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
-.badges-found { margin-block-start: 6px; padding: 6px; }
-.badges-found button { display: flex; align-items: center; gap: 11px; inline-size: 100%; min-block-size: 48px; padding: 4px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
-.badges-found button:hover { background: var(--fw-accent-soft); }
+.badges-pick { position: relative; }
+.badges-found { position: absolute; z-index: 30; inset-inline: 0; inset-block-start: calc(100% + 6px); box-sizing: border-box; max-block-size: min(412px, var(--badges-room, 412px)); overflow-y: auto; margin: 0; padding: 6px; list-style: none; border-color: color-mix(in srgb, var(--fw-text) 22%, var(--fw-line)); box-shadow: 0 24px 48px -20px rgb(8 14 36 / .45); } /* look: a shadow */
+.badges-found.is-empty { display: none !important; }
+.badges-found li { display: flex; align-items: center; gap: 12px; min-block-size: 48px; padding: 5px 10px; border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
+.badges-found li:is(:hover, [aria-selected='true']) { background: var(--fw-accent-soft); }
+.badges-found :is(b, bdi) { display: block; font-size: 15.5px; line-height: 1.35; }
+.badges-found b { font-weight: 600; }
+.badges-found bdi { font-size: 14px; text-align: start; }
+.badges .badges-why { margin-block-start: 8px; color: var(--fw-muted); font-size: 15px; overflow-wrap: anywhere; }
+.badges-heard { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .badges-tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .badges-tray button { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 14px 6px 12px; border: 2px solid var(--fw-line); border-radius: 16px; background: var(--fw-surface); color: inherit; font: inherit; font-weight: 600; font-size: 14.5px; line-height: 1.25; cursor: pointer; overflow-wrap: anywhere; }
 .badges-tray button:hover { border-color: var(--fw-muted); }
@@ -126,6 +147,7 @@
   .badges-fan img:is(:first-child, :nth-child(5)):not(:only-child) { inline-size: 74px; block-size: 74px; } .badges-fan img:is(:nth-child(2), :nth-child(4)) { inline-size: 92px; block-size: 92px; } .badges-fan img:nth-child(3) { inline-size: 122px; block-size: 122px; }
   .badges-three { gap: 4px; } .badges-three li:nth-child(1) img { inline-size: 82px; block-size: 82px; } .badges-three li:nth-child(2) img { inline-size: 98px; block-size: 98px; } .badges-three li:nth-child(3) img { inline-size: 112px; block-size: 112px; }
   .badges-me { margin-block-start: 18px; }
+  .badges-from { display: flex; margin-block-start: 18px; } .badges-from > span { flex: 1; }
   .badges-near { grid-template-columns: minmax(0, 1fr); gap: 10px; } .badges-near a { padding: 12px 14px; }
   .badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .badges-top .badges-medal { inline-size: 98px; block-size: 98px; }
   .badges-steps { gap: 6px; font-size: 12.5px; } .badges-steps img { inline-size: 18px; block-size: 18px; } .badges-how { padding-inline: 6px; } .badges-card > p { padding-inline: 9px; }

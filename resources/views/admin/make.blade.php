@@ -6,9 +6,10 @@
     $raw = fn (string $svg) => new \Illuminate\Support\HtmlString($svg); // our own drawings, from art.php
 @endphp
 <x-filament-panels::page>
-<form class="bga" wire:submit="save">
+<div class="bga">
     @include('badges::admin.style')
-    <div class="bga-make">
+    <x-forumwright::admin.hero :hero="$hero" />
+    <form class="bga-make" wire:submit="save">
         <div>
             <section class="bga-card"><h3 class="bga-head"><span>The badge</span></h3><div class="bga-pad bga-form">
                 <div><label class="bga-lab" for="bga-name">Name</label><input class="bga-in" id="bga-name" wire:model.live.debounce.300ms="name" maxlength="40" required>@error('name')<p class="bga-err" role="alert">{{ $message }}</p>@enderror</div>
@@ -49,6 +50,6 @@
             <div class="bga-card bga-pad bga-side">@if (\Forumwright\Badges\Shelf::besideNames())<p class="bga-mu bga-sm">Beside a name</p><p class="bga-by"><b>{{ auth()->user()->display_name }}</b><img src="{{ $draw(min(2, max($shows)), true) }}" width="20" height="20" alt=""></p>@endif
                 <p class="bga-mu bga-sm">Not earned yet</p><img src="{{ $draw($shows[0], false, true) }}" width="72" height="72" alt=""></div>
         </aside>
-    </div>
-</form>
+    </form>
+</div>
 </x-filament-panels::page>

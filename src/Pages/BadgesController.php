@@ -3,6 +3,7 @@
 namespace Forumwright\Badges\Pages;
 
 use Forumwright\Badges\Badge;
+use Forumwright\Badges\CourseBadges;
 use Forumwright\Badges\Held;
 use Forumwright\Badges\Rule;
 use Forumwright\Badges\Shelf;
@@ -16,7 +17,7 @@ use Illuminate\Http\Response;
 /** Pages anyone may read, unless the owner keeps them for members. */
 final class BadgesController
 {
-    public function __construct(private readonly Shelf $shelf) {}
+    public function __construct(private readonly Shelf $shelf, private readonly CourseBadges $courses) {}
 
     public function index(Request $request): View|RedirectResponse
     {
@@ -24,7 +25,7 @@ final class BadgesController
         if (! $this->shelf->open($me)) {
             return redirect()->guest(route('login'));
         }
-        $held = $me === null ? collect() : $this->shelf->of($me, all: true)->keyBy('badge_id');
+        [$ofCourses, $held] = $me === null ? [collect(), collect()] : $this->shelf->of($me, all: true)->toBase()->partition(fn (Held $h) => $h->badge->ofCourse())->map->keyBy('badge_id')->all();
         $numbers = $me === null ? null : $this->shelf->numbers($me);
         $show = in_array($request->query('show'), ['mine', 'not'], true) && $held->isNotEmpty() ? $request->query('show') : 'all';
 
@@ -32,6 +33,7 @@ final class BadgesController
             'badges' => $this->shelf->badges()->filter(fn (Badge $b) => $show === 'all' || $held->has($b->id) === ($show === 'mine')),
             'all' => $this->shelf->badges()->count(), 'show' => $show, 'held' => $held, 'counts' => $this->shelf->counts(),
             'counting' => $me !== null && $numbers === null && $this->shelf->badges()->contains(fn (Badge $b) => $b->rule !== null),
+            'ofCourses' => $ofCourses, 'fromCourses' => $this->courses->listed($ofCourses->keys()->all(), $show)->appends($show === 'all' ? [] : ['show' => $show]),
             'near' => $numbers === null ? [] : $this->shelf->near($me, $numbers, $held), 'me' => $me,
         ]);
     }
@@ -42,7 +44,9 @@ final class BadgesController
         if (! $this->shelf->open($me)) {
             return redirect()->guest(route('login'));
         }
-        $badge = $this->shelf->badges()->get((int) $badge) ?? abort(404);
+        $badge = $this->shelf->known([(int) $badge])->first() ?? abort(404);
+        $row = $badge->ofCourse() ? $badge->course : null;
+        abort_if($row !== null && ! $this->courses->shows($row, $me), 404);
         $counts = $this->shelf->counts()[$badge->id] ?? [];
         $level = array_search($request->query('level'), Badge::LEVELS, true) ?: null;
         $numbers = $me === null || $badge->rule === null ? null : $this->shelf->numbers($me);
@@ -52,10 +56,11 @@ final class BadgesController
         $take = $gives && $request->query('take') !== null ? Held::query()->now()->where('badge_id', $badge->id)->where('user_id', (int) $request->query('take'))->with('user')->first() : null;
 
         return view('badges::show', [
-            'badge' => $badge, 'counts' => $counts, 'total' => array_sum($counts), 'level' => $level, 'people' => $people->appends($request->only('level')),
+            'badge' => $badge, 'row' => $row, 'from' => $row === null ? null : $this->courses->from($row, $me), 'counts' => $counts, 'total' => array_sum($counts), 'level' => $level, 'people' => $people->appends($request->only('level')),
             'has' => $has, 'line' => $has === null ? null : Shelf::line($badge, $has), 'mine' => $me === null ? null : $this->shelf->of($me, all: true)->firstWhere('badge_id', $badge->id),
             'next' => $has === null ? null : collect($badge->steps())->filter(fn (int $of, int $l) => $of > $has)->take(1),
             'by_date' => $badge->rule === Rule::Years ? $me?->created_at : null, 'me' => $me, 'gives' => $gives, 'take' => $take,
+            'takenFrom' => $gives && $row !== null ? Held::query()->whereNotNull('taken_at')->where('badge_id', $badge->id)->whereHas('user', fn ($q) => $q->active())->with('user:id,handle,display_name,avatar_path')->orderByDesc('taken_at')->limit(50)->get() : collect(),
         ]);
     }
 

@@ -9,7 +9,7 @@
         ? $held->sortByDesc(fn ($h) => [$h->place !== null, $h->level, $h->since])->take(5)->map(fn ($h) => [$h->badge, $h->level])->values()
         : collect([4, 8, 2, 10, 3])->map(fn ($i) => $badges->values()->get($i))->filter()->values()->map(fn ($b, $i) => [$b, [2, 0, 3, 0, 2][$i]]);
     $fan = collect([3, 1, 0, 2, 4])->filter(fn ($i) => isset($fan[$i]))->map(fn ($i) => $n > 0 ? $fan[$i] : $fan->values()[array_search($i, [3, 1, 0, 2, 4], true)] ?? null)->filter()->values();
-    $first = $me !== null && $n === 0 ? $badges->first() : null;
+    $first = $me !== null && $n === 0 && $ofCourses->isEmpty() ? $badges->first() : null;
     $sizes = [1 => [170], 2 => [124, 124], 3 => [124, 158, 124], 4 => [104, 124, 124, 104], 5 => [104, 124, 158, 124, 104]];
 @endphp
 
@@ -51,6 +51,7 @@
         </section>
     @endif
 
+    @if ($all > 0 || $fromCourses->isEmpty())
     <section aria-labelledby="badges-all">
         <div class="badges-bar">
             <h2 class="badges-h2" id="badges-all">{{ $n > 0 ? __('badges::messages.all_badges') : __('badges::messages.to_earn') }}</h2>
@@ -85,5 +86,26 @@
             @endforeach
         </div>
     </section>
+    @endif
+
+    @if ($fromCourses->isNotEmpty())
+        <section aria-labelledby="badges-courses">
+            <h2 class="badges-h2" id="badges-courses">{{ __('badges::messages.course.list') }}</h2>
+            <p class="badges-muted">{{ __('badges::messages.course.list_help') }}</p>
+            <div class="badges-grid">
+                @foreach ($fromCourses as $b)
+                    @php $mine = $ofCourses->has($b->id); $on = $mine || ($n === 0 && $ofCourses->isEmpty()); @endphp
+                    <a @class(['fw-card badges-card', 'is-not' => ! $on]) href="{{ $b->url() }}" style="--b: {{ $b->color }}">
+                        <span class="badges-top"><x-badges::medal :badge="$b" size="116" :off="! $on" />@if ($mine)<span class="badges-tick" title="{{ __('badges::messages.yours') }}"><x-fw::icon name="check" size="15" :label="__('badges::messages.yours')" /></span>@endif</span>
+                        <b>{{ $b->name }}</b>
+                        <p>{{ $b->line }}</p>
+                        @if ($b->course->title() !== null)<span class="badges-how"><span class="badges-course"><x-fw::icon name="cap" size="16" />{{ $b->course->title() }}</span></span>@else<span class="badges-how"></span>@endif
+                        <span class="badges-count">{{ trans_choice('badges::messages.people', array_sum($counts[$b->id] ?? []), ['count' => number_format(array_sum($counts[$b->id] ?? []))]) }}</span>
+                    </a>
+                @endforeach
+            </div>
+            <x-fw::pages :of="$fromCourses" style="margin-block-start: 16px" />
+        </section>
+    @endif
 </div>
 @endsection

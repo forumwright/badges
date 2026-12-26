@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.3.0
+
+This version needs Forumwright 0.1.1 or newer. On an older one you keep Badges 1.1.0. There's no 1.2.0: what was planned for it is in here.
+
+New:
+
+- **A badge for finishing a course.** Whoever teaches the course makes it, in a new Badge tab of the course's editor. Whoever finishes gets it on the spot, on a page of its own or, with Pro, beside their certificate. Until then it's on the course's page and fills up with every lesson. People who finished before can have it too, quietly.
+- **You keep the last word on those.** Allow it for a role under Admin → Roles and permissions: “Make a badge for their own courses”. Until then only owners can, and whoever may make and change all badges. Admin → Badges → Course badges shows all of them, and you can turn one off or take it away with a word on why. They always stand on a book, and names of roles or of your own badges are refused.
+- **A new badge is in the bell, and in an email with its picture.** An email about one somebody gave says who it's from, and shows their words. Members have a row for it under Settings → Notifications. What they did before you turned Badges on is one line in the bell, never an email.
+
+Changed:
+
+- **Giving a badge by hand is easier.** The list of members opens as soon as you're in the field, and gets shorter while you type a handle, a first name or a last name. When somebody can't get a badge, it says why. And whoever may make and change badges can give themselves one, too.
+- **Badges, Badge history and Badge settings are three pages now**, each with its numbers on top. Your old links and bookmarks still lead there.
+
+Fixed:
+
+- In Chrome on Android, badges could make parts of a page show in the wrong place, some with bright pink patches. They're drawn in another way now and look the same.
+- On a site for trying things out (`APP_ENV` isn't `production`), the card about a badge somebody gave you stayed away.
+- When an update draws badges in a new way, they change by themselves within minutes. Until now somebody had to open Admin → Badges first.
+- Your own handle in “Give a badge” found nobody and didn't say why, and a whole handle nobody had picked from the list counted as nothing.
+- On SQLite, giving a badge or taking one back could fail with an error while somebody else did the same.
+- A very large photo for a badge could end in an error page on a server with little memory. Now you read that it's too large.
+- A photo taken with a phone could lie on its side in a badge. Pick the picture again in Admin → Badges to turn it upright.
+
 ## 1.1.0
 
 New, on Forumwright 0.1.0-alpha.339 and newer:

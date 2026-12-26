@@ -5,26 +5,42 @@ namespace Forumwright\Badges;
 /**
  * Draws a badge: a shape, a rim, enamel in a color, a picture, and what its level adds. The same drawing as in the design
  * (design/badges.js). Nothing a person typed gets in here: shape and picture are names from art.php, the color is six digits.
+ *
+ * No see-through group (opacity on a <g>) and no filter on a part of it: Chrome on Android then draws pieces of the page in the wrong
+ * place, with magenta patches. A filter over the whole drawing is fine; a course's badge, pale on a book that isn't, does without.
  */
 final class Drawing
 {
     /** Raise it when the drawing changes: every badge is then drawn again. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /** The badge colors the owner can pick with one click. Any other color works too. */
     public const COLORS = ['blue' => '#2b59c3', 'sky' => '#0b84c6', 'teal' => '#0c857c', 'green' => '#1c7f45', 'olive' => '#5f7413', 'amber' => '#c56a06',
         'orange' => '#d9480f', 'red' => '#cf2434', 'pink' => '#d0246f', 'plum' => '#8f2aa8', 'violet' => '#6a3bdc', 'ink' => '#33415c'];
 
+    /** On its book a badge is this much smaller, and this much higher. */
+    public const ON_BOOK = .9;
+
+    public const RAISED = -11;
+
     /** light, middle, dark, edge */
     private const METALS = [1 => ['#ffd8ae', '#d88b4c', '#8a4517', '#5f2c0c'], 2 => ['#ffffff', '#bcc7d6', '#6f7c90', '#475266'], 3 => ['#fff6bf', '#f8c630', '#b27205', '#7a4a00']];
 
-    /** @var array{shapes: array<string, string>, pictures: array<string, string>, parts: array<string, string>}|null */
+    /** @var array{shapes: array<string, string>, pictures: array<string, string>, shadows: array<string, string>, parts: array<string, string>}|null */
     private static ?array $art = null;
 
-    /** @return array{shapes: array<string, string>, pictures: array<string, string>, parts: array<string, string>} */
+    /** @return array{shapes: array<string, string>, pictures: array<string, string>, shadows: array<string, string>, parts: array<string, string>} */
     public static function art(): array
     {
         return self::$art ??= require __DIR__.'/art.php';
+    }
+
+    /** A course's badge nobody has made yet: a place for it on the book. */
+    public static function none(): string
+    {
+        $art = self::art();
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200"><g transform="translate(0 '.self::RAISED.') scale(.97)"><path d="'.$art['shapes']['round'].'" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".75" stroke-width="3.5" stroke-dasharray="11 9" stroke-linecap="round"/><path d="M0-34V22M-28-6H28" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g>'.$art['parts']['book'].'</svg>';
     }
 
     /**
@@ -32,13 +48,21 @@ final class Drawing
      * @param  bool  $small  for beside a name: a thicker rim, no small parts
      * @param  bool  $off  not earned yet: paler, in its own color
      * @param  string|null  $own  a picture of the owner's, as a data: address, instead of the drawn one
+     * @param  bool  $course  one a course gives: always on an open book, so nobody takes it for one of the team's. It has no levels, and never stands beside a name. Not earned yet, an own picture has to come pale already: Files::pale()
      */
-    public static function svg(string $shape, string $color, string $picture, int $level = 0, bool $small = false, bool $off = false, ?string $own = null): string
+    public static function svg(string $shape, string $color, string $picture, int $level = 0, bool $small = false, bool $off = false, ?string $own = null, bool $course = false): string
     {
+        if ($course) {
+            $badge = self::svg($shape, $color, $picture, own: $own);
+            [$defs, $rest] = explode('</defs>', $off ? self::paled($badge, $color) : $badge, 2);
+
+            return $defs.'</defs><g transform="translate(0 '.self::RAISED.') scale('.self::ON_BOOK.')"'.($off ? ' fill="'.self::paledBlack($color).'"' : '').'>'.substr($rest, 0, -6).'</g>'.self::art()['parts']['book'].'</svg>'; // the book is never pale: it says what kind of badge this is
+        }
         $art = self::art();
         $shape = isset($art['shapes'][$shape]) ? $shape : 'round';
+        $picture = isset($art['pictures'][$picture]) ? $picture : 'star';
         $path = $art['shapes'][$shape];
-        $base = preg_match('/^#[0-9a-f]{6}$/iD', $color) ? strtolower($color) : self::COLORS['blue'];
+        $base = self::known($color);
         $m = self::METALS[$level] ?? [self::mix($base, '#ffffff', .82), self::mix($base, '#ffffff', .42), self::mix($base, '#000000', .18), self::mix($base, '#000000', .5)];
         $rich = $level > 1 && ! $small; // silver and gold lie on a plate
         $inner = $small ? .8 : .815;
@@ -48,8 +72,7 @@ final class Drawing
         $defs = self::shine('m', [0 => $m[0], '.42' => $m[1], '.62' => $m[2], 1 => $m[1]]).self::shine('v', [0 => $m[2], '.5' => $m[1], 1 => $m[0]])
             .'<radialGradient id="e" cx=".34" cy=".22" r=".95"><stop offset="0" stop-color="'.self::mix($base, '#ffffff', .38).'"/><stop offset=".5" stop-color="'.$base.'"/><stop offset="1" stop-color="'.$night(.48).'"/></radialGradient>'
             .'<clipPath id="i"><path d="'.$path.'" transform="scale('.$inner.')"/></clipPath>'
-            .($own === null ? '<g id="p">'.($art['pictures'][$picture] ?? $art['pictures']['star']).'</g>' : '')
-            .($small || $own !== null ? '' : '<filter id="k"><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter>')
+            .($own === null ? '<g id="p">'.$art['pictures'][$picture].'</g>' : '')
             .($off ? self::pale($base) : '');
         $edge = 'stroke="'.$m[3].'" stroke-width="1.5"';
         $plate = match (true) {
@@ -65,7 +88,7 @@ final class Drawing
             .'<path d="'.$path.'" transform="scale('.$inner.')" fill="url(#e)" stroke="'.$night(.55).'" stroke-width="'.($small ? 3 : 2).'"/>'
             .($own === null
                 ? ($small ? '' : '<g clip-path="url(#i)"><path d="'.$art['parts']['rays'].'" fill="#fff" fill-opacity=".075"/></g>')
-                    .'<g transform="translate(0 '.($shape === 'star' ? 4 : 0).') scale('.$fit.')">'.($small ? '' : '<g transform="translate(3 5)" opacity=".3"><use href="#p" filter="url(#k)"/></g>').'<use href="#p"/></g>'
+                    .'<g transform="translate(0 '.($shape === 'star' ? 4 : 0).') scale('.$fit.')">'.($small ? '' : '<g transform="translate(3 5)" fill-opacity=".3" stroke-opacity=".3">'.$art['shadows'][$picture].'</g>').'<use href="#p"/></g>'
                 : '<g clip-path="url(#i)"><image href="'.$own.'" x="-70" y="-70" width="140" height="140" preserveAspectRatio="xMidYMid slice"/></g>')
             .($small ? '' : '<g clip-path="url(#i)"><path d="M-90-90H90V-52Q0-6-90-22Z" fill="#fff" fill-opacity=".13"/></g>')
             .'</g>'.($level > 0 && ! $small ? self::ribbon($level, $m, $edge) : '').'</g></svg>';
@@ -107,14 +130,50 @@ final class Drawing
     /** Dark becomes the badge's own color, light nearly white. */
     private static function pale(string $base): string
     {
-        [$from, $to] = [self::rgb(self::mix($base, '#ffffff', .22)), self::rgb(self::mix($base, '#ffffff', .93))];
         $rows = '';
-        for ($i = 0; $i < 3; $i++) {
-            $d = ($to[$i] - $from[$i]) / 255 / .8;
-            $rows .= implode(' ', array_map(fn (float $n) => round($n, 3), [.3 * $d, .59 * $d, .11 * $d, 0, $from[$i] / 255])).' ';
+        foreach (self::lift($base) as [$from, $d]) {
+            $rows .= implode(' ', array_map(fn (float $n) => round($n, 3), [.3 * $d, .59 * $d, .11 * $d, 0, $from])).' ';
         }
 
         return '<filter id="o" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%"><feColorMatrix values="'.$rows.'0 0 0 1 0"/></filter>';
+    }
+
+    /** @return list<array{float, float}> red, green, blue: where the darkest begins, and how much brightness adds */
+    private static function lift(string $base): array
+    {
+        [$from, $to] = [self::rgb(self::mix($base, '#ffffff', .22)), self::rgb(self::mix($base, '#ffffff', .93))];
+
+        return array_map(fn (int $i): array => [$from[$i] / 255, ($to[$i] - $from[$i]) / 255 / .8], [0, 1, 2]);
+    }
+
+    /**
+     * What the filter does, done to a color: pale() is a straight mix, so a drawing in pale colors looks like a pale drawing.
+     *
+     * @return \Closure(int, int, int): array{int, int, int}
+     */
+    public static function toPale(string $base): \Closure
+    {
+        $lift = self::lift(self::known($base));
+
+        return fn (int $r, int $g, int $b): array => array_map(fn (array $l): int => (int) round(255 * max(0, min(1, $l[0] + $l[1] * (.3 * $r + .59 * $g + .11 * $b) / 255))), $lift);
+    }
+
+    private static function paled(string $svg, string $base): string
+    {
+        $pale = self::toPale($base);
+
+        return (string) preg_replace_callback('/(?<=")#([0-9a-f]{6}|[0-9a-f]{3})(?=")/i', fn (array $m): string => sprintf('#%02x%02x%02x', ...$pale(...self::rgb('#'.(strlen($m[1]) === 3 ? preg_replace('/./', '$0$0', $m[1]) : $m[1])))), $svg);
+    }
+
+    /** The shadows name no color, and that's black. */
+    private static function paledBlack(string $base): string
+    {
+        return sprintf('#%02x%02x%02x', ...self::toPale($base)(0, 0, 0));
+    }
+
+    private static function known(string $color): string
+    {
+        return preg_match('/^#[0-9a-f]{6}$/iD', $color) ? strtolower($color) : self::COLORS['blue'];
     }
 
     public static function mix(string $a, string $b, float $much): string

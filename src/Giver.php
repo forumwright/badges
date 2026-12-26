@@ -74,6 +74,38 @@ final class Giver
     }
 
     /**
+     * A course's badge, for whoever finished it. Once for each: who has it already, or had it taken back, is left out. The caller holds
+     * the course's row in this transaction, so nobody else is giving it out at the same moment.
+     *
+     * @param  array<int, \DateTimeInterface>  $finished  member => when
+     * @param  bool  $before  some time ago: one line in the bell, no email, and no moment
+     * @return list<int> who got it
+     */
+    public function course(Badge $badge, array $finished, bool $before = false): array
+    {
+        $new = array_diff_key($finished, Held::query()->where('badge_id', $badge->id)->whereIn('user_id', array_keys($finished))->pluck('id', 'user_id')->all());
+        if ($new === []) {
+            return [];
+        }
+        $ids = array_keys($new);
+        $this->db->table('forumwright_badges_held')->insert(array_map(fn (int $user) => ['badge_id' => $badge->id, 'user_id' => $user, 'level' => 0, 'since' => $new[$user], 'seen' => $before], $ids));
+        $this->db->table('forumwright_badges_history')->insert(array_map(fn (int $user) => ['badge_id' => $badge->id, 'user_id' => $user, 'what' => 'earned', 'level' => 0, 'before' => $before, 'created_at' => now()], $ids));
+        if ($before) {
+            Shelf::inBell() && app(Tell::class)->members($ids, BadgeNews::KIND, about: $badge->id.':0');
+
+            return $ids;
+        }
+        $members = $this->db->table('forumwright_badges_members');
+        $members->clone()->insertOrIgnore(array_map(fn (int $user) => ['user_id' => $user], $ids)); // not counted yet
+        $this->news(array_fill_keys($members->clone()->whereIn('user_id', $ids)->where('moment', true)->pluck('user_id')->all(), 1));
+        foreach (Shelf::inBell() ? $ids : [] as $user) {
+            app(Tell::class)->member($user, BadgeNews::KIND, about: $badge->id.':0');
+        }
+
+        return $ids;
+    }
+
+    /**
      * In the bell, and by email for whoever wants it. It stands inside the step's transaction: rolled back, nobody hears of it.
      *
      * @param  list<array<string, mixed>>  $history

@@ -1,4 +1,4 @@
-@extends('forumwright::layouts.app', ['title' => $badge->name, 'description' => $badge->line])
+@extends('forumwright::layouts.app', ['title' => $badge->name, 'description' => trim(($badge->forCourse() === null ? '' : $badge->forCourse().'. ').$badge->line)])
 
 @php
     use Forumwright\Badges\Badge;
@@ -13,7 +13,12 @@
         <div class="badges-say">
             <h1>{{ $badge->name }}</h1>
             <p>{{ $badge->line }}</p>
-            @if ($badge->rule === null)
+            @if ($from !== null)
+                @php $tag = $from['url'] === null ? 'span' : 'a'; @endphp
+                <{{ $tag }} class="badges-from"@if ($from['url'] !== null) href="{{ $from['url'] }}"@endif style="--c: {{ $from['color'] }}">@if ($from['cover'] !== null)<img src="{{ $from['cover'] }}" alt="">@else<i aria-hidden="true">{{ mb_strtoupper(mb_substr($from['title'], 0, 1)) }}</i>@endif<span><b>{{ $from['title'] }}</b><small>{{ $from['by'] === null ? __('badges::messages.course.from') : __('badges::messages.course.from_by', ['name' => $from['by']]) }}</small></span>@if ($from['url'] !== null)<x-fw::icon name="arrow-right" size="19" />@endif</{{ $tag }}>
+            @elseif ($row !== null)
+                <p class="badges-note"><x-fw::icon name="book" size="18" /><span>{{ __('badges::messages.course.from_gone') }}</span></p>
+            @elseif ($badge->rule === null)
                 <p class="badges-note"><x-fw::icon name="heart" size="18" /><span>{{ __('badges::messages.by_team_why') }}</span></p>
             @elseif ($line !== null)
                 <div class="badges-line" style="--p: {{ round($line[0], 1) }}%" aria-hidden="true"><i></i>
@@ -35,7 +40,7 @@
     <section aria-labelledby="badges-people">
         <div class="badges-bar">
             <h2 class="badges-h2" id="badges-people">{{ trans_choice('badges::messages.people_have', $total, ['count' => number_format($total)]) }}</h2>
-            @if ($gives)<x-fw::button look="ghost" icon="medal" :href="route('badges.give', ['badge' => $badge->id])">{{ __('badges::messages.give_someone') }}</x-fw::button>@endif
+            @if ($gives && $row === null)<x-fw::button look="ghost" icon="medal" :href="route('badges.give', ['badge' => $badge->id])">{{ __('badges::messages.give_someone') }}</x-fw::button>@endif
             @if ($badge->levels && $total > 0)
                 <nav class="badges-pills" aria-label="{{ __('badges::messages.give_level') }}">
                     <a href="{{ $badge->url() }}" @if ($level === null) aria-current="page" @endif>{{ __('badges::messages.show_all') }} <span>{{ number_format($total) }}</span></a>
@@ -45,10 +50,10 @@
         </div>
         @php $menu = fn ($h) => array_values(array_filter([
             ['label' => __('badges::messages.see_profile'), 'icon' => 'user', 'href' => $h->user->profileUrl()],
-            $me?->can('badges.manage') && $me->can('admin.access') ? ['label' => __('badges::messages.happened'), 'icon' => 'history', 'href' => url('/admin/badges?tab=history&who='.$h->user->handle)] : null,
+            $me?->can('badges.manage') && $me->can('admin.access') ? ['label' => __('badges::messages.happened'), 'icon' => 'history', 'href' => \Forumwright\Badges\Admin\HistoryAdmin::getUrl(['who' => $h->user->handle], panel: 'admin')] : null,
             ['label' => __('badges::messages.take'), 'icon' => 'undo', 'tone' => 'danger', 'href' => $badge->url().'?take='.$h->user_id],
         ])); @endphp
-        @if ($people->isNotEmpty() && $badge->rule === null)
+        @if ($people->isNotEmpty() && $badge->rule === null && $row === null)
             <div class="badges-quotes">
                 @foreach ($people as $h)
                     <article class="fw-card badges-quote" style="--b: {{ $badge->color }}">
@@ -71,12 +76,26 @@
         <x-fw::pages :of="$people" style="margin-block-start: 16px" />
     </section>
 
+    @if ($takenFrom->isNotEmpty())
+        <section aria-labelledby="badges-taken">
+            <h2 class="badges-h2" id="badges-taken">{{ __('badges::messages.course.taken_from') }}</h2>
+            <p class="badges-muted">{{ __('badges::messages.course.taken_from_help') }}</p>
+            <ul class="fw-card badges-rows">
+                @foreach ($takenFrom as $h)
+                    <li><x-fw::avatar :member="$h->user" :size="44" alt="" />
+                        <span class="badges-who"><a href="{{ $h->user->profileUrl() }}">{{ $h->user->display_name }}</a><span class="badges-muted badges-small">{{ __('badges::messages.course.taken_on', ['day' => $h->taken_at->isoFormat('LL')]) }}</span></span>
+                        <form method="POST" action="{{ route('badges.back', $badge->id) }}">@csrf<input type="hidden" name="member" value="{{ $h->user_id }}"><x-fw::button type="submit" look="ghost" size="small" icon="undo">{{ __('badges::messages.course.give_back') }}</x-fw::button></form></li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     @if ($take !== null)
         <x-fw::dialog id="badges-take" :title="__('badges::messages.take_title', ['badge' => $badge->name, 'name' => $take->user->display_name])">
             <form method="POST" action="{{ route('badges.take', $badge->id) }}" class="badges-form">
                 @csrf
                 <input type="hidden" name="member" value="{{ $take->user_id }}">
-                <p class="badges-muted">{{ __('badges::messages.take_help') }}</p>
+                <p class="badges-muted">{{ __($row === null ? 'badges::messages.take_help' : 'badges::messages.course.take_help') }}</p>
                 <x-fw::field name="why" :label="__('badges::messages.take_why')"><x-fw::textarea rows="2" maxlength="280" /></x-fw::field>
                 <div class="fwk-dialog-end"><x-fw::button look="quiet" data-fw-dismiss>{{ __('badges::messages.keep') }}</x-fw::button><x-fw::button look="danger" type="submit">{{ __('badges::messages.take') }}</x-fw::button></div>
             </form>

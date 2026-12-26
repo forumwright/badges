@@ -38,7 +38,7 @@ final class Beside
     {
         $first = $held[0];
         $names = implode(', ', array_map(fn (Held $h) => $h->badge->title($h->level), $held));
-        $pictures = implode('', array_map(fn (Held $h) => '<img src="'.e(Files::url($h->badge, $h->level, small: true)).'" width="20" height="20" alt="" loading="lazy" decoding="async">', $held));
+        $pictures = implode('', array_map(fn (Held $h) => '<img src="'.e(Files::url($h->badge, $h->level, small: true)).'" width="20" height="20" alt="" loading="lazy" decoding="async" style="will-change: transform">', $held)); // components/medal.blade.php says why
 
         return new HtmlString('<a class="badges-beside" style="display:inline-flex;gap:3px;vertical-align:-4px" data-badges="'.$first->user_id.'" href="'
             .e(count($held) === 1 ? $first->badge->url() : route('badges.of', $first->getAttribute('handle'))).'" aria-label="'.e($names).'">'.$pictures.'</a>');

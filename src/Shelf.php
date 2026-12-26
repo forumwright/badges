@@ -37,6 +37,21 @@ final class Shelf
         return $this->badges ??= Badge::query()->where('enabled', true)->orderBy('position')->orderBy('id')->get()->keyBy('id');
     }
 
+    /**
+     * These badges, by id: the team's that are turned on, and all that courses gave. Those stay with whoever earned them, also when the
+     * course or its badge is off.
+     *
+     * @param  array<int>  $ids
+     * @return Collection<int, Badge>
+     */
+    public function known(array $ids): Collection
+    {
+        $team = $this->badges()->toBase()->only($ids); // a list of models would lose its keys here
+        $others = array_diff($ids, $team->keys()->all());
+
+        return $others === [] ? $team : $team->union(Badge::query()->whereKey($others)->where('enabled', false)->whereHas('course')->with('course.of')->get()->toBase()->keyBy('id'));
+    }
+
     /** Guests too, unless the owner keeps the page for members. */
     public function open(?User $reader): bool
     {
@@ -47,6 +62,12 @@ final class Shelf
     public function shows(User $member, ?User $reader): bool
     {
         return ! in_array($member->id, $this->blocked($reader), true);
+    }
+
+    /** @return list<int> members this reader doesn't meet in a list of people: muted, or blocked by one of the two */
+    public function apart(?User $reader): array
+    {
+        return [...array_map(intval(...), $this->mutes->of($reader)['person']), ...$this->blocked($reader)];
     }
 
     /** @return list<int> who blocked this reader, or was blocked by them */
@@ -78,7 +99,7 @@ final class Shelf
     /** After badges were added, turned on or off, or deleted: without one there's no link in the menu. */
     public static function noteAny(): void
     {
-        app(Settings::class)->set('forumwright-badges.any', Badge::query()->where('enabled', true)->exists());
+        app(Settings::class)->set('forumwright-badges.any', Badge::query()->where('enabled', true)->exists() || CourseBadge::query()->where('enabled', true)->whereNotNull('badge_id')->exists());
     }
 
     /** Whether this Forumwright has a place beside names. Without it nobody is asked to choose what stands there. */
@@ -87,10 +108,10 @@ final class Shelf
         return method_exists(View::class, 'besideNames');
     }
 
-    /** Whether badges can stand in the bell: Forumwright has to know notifications of extensions, and the package has to bring ours. */
+    /** Whether badges can stand in the bell: this Forumwright knows notifications of extensions. */
     public static function inBell(): bool
     {
-        return class_exists(Notification::class) && class_exists(Tell::class) && class_exists(BadgeNews::class);
+        return class_exists(Notification::class) && class_exists(Tell::class);
     }
 
     /** How many badges may stand beside a name. */
@@ -138,9 +159,11 @@ final class Shelf
     /** @return Collection<int, Held> */
     private function read(User $member, bool $all): Collection
     {
-        return Held::query()->now()->where('user_id', $member->id)->when(! $all, fn ($q) => $q->where('hidden', false))->get()
-            ->filter(fn (Held $h) => $this->badges()->has($h->badge_id))
-            ->each(fn (Held $h) => $h->setRelation('badge', $this->badges()[$h->badge_id]))
+        $held = Held::query()->now()->where('user_id', $member->id)->when(! $all, fn ($q) => $q->where('hidden', false))->get();
+        $badges = $this->known($held->pluck('badge_id')->all());
+
+        return $held->filter(fn (Held $h) => $badges->has($h->badge_id))
+            ->each(fn (Held $h) => $h->setRelation('badge', $badges[$h->badge_id]))
             ->sortBy([fn (Held $a, Held $b) => ($a->place ?? 9) <=> ($b->place ?? 9), fn (Held $a, Held $b) => $b->since <=> $a->since, fn (Held $a, Held $b) => $a->badge->position <=> $b->badge->position])->values();
     }
 
@@ -149,7 +172,7 @@ final class Shelf
     {
         $page = max(1, LengthAwarePaginator::resolveCurrentPage());
         $rows = Held::query()->now()->where('badge_id', $badge->id)->where('hidden', false)->when($level !== null, fn ($q) => $q->where('level', $level))
-            ->whereHas('user', fn ($q) => $q->active())->whereNotIn('user_id', [...array_map(intval(...), $this->mutes->of($reader)['person']), ...$this->blocked($reader)])
+            ->whereHas('user', fn ($q) => $q->active())->whereNotIn('user_id', $this->apart($reader))
             ->with('user:id,handle,display_name,avatar_path')->orderByDesc('level')->orderByDesc('since')->orderByDesc('id')
             ->forPage($page, $each)->get();
         $counts = $this->counts()[$badge->id] ?? [];
@@ -185,9 +208,24 @@ final class Shelf
         $this->db->table('forumwright_badges_members')->where('user_id', $member->id)->update(['news' => 0]);
     }
 
+    /** They have just seen this one on a page made for it: no card tells them once more. */
+    public function saw(User $member, Held $held): void
+    {
+        if ($held->seen) {
+            return;
+        }
+        Held::query()->whereKey($held->id)->update(['seen' => true]);
+        if (Held::query()->now()->where('user_id', $member->id)->where('seen', false)->doesntExist()) {
+            $this->looked($member);
+        }
+    }
+
     /** What earned them this, in a sentence: "That was your 10th best answer." */
     public function reached(User $member, Held $held): string
     {
+        if ($held->badge->ofCourse()) {
+            return ($for = $held->badge->forCourse()) === null ? $held->badge->line : $for.'.';
+        }
         $rule = $held->badge->rule;
         $at = $held->badge->steps()[$held->badge->levels ? $held->level : 0] ?? null;
         $has = $rule === null || $held->given_by !== null ? null : ($this->numbers($member)[$rule->value] ?? null);

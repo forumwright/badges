@@ -25,6 +25,7 @@ final class MineController
         $data = $request->validate(['do' => ['required', 'in:beside,off,hide,show'], 'badge' => ['required', 'integer']]);
         $me = $request->user();
         $held = Held::query()->now()->where('user_id', $me->id)->where('badge_id', $data['badge'])->firstOrFail();
+        abort_if($data['do'] === 'beside' && $held->badge->ofCourse(), 404); // a course's never stands beside a name
         $placed = $this->hands->placed($me)->modelKeys();
         match ($data['do']) {
             'beside' => $this->hands->order($me, [$held->id, ...$placed], chosen: true), // the new one first; the others are kept behind it
