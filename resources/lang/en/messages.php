@@ -33,6 +33,10 @@ return [
     'by_team_why' => 'Given by the team, with a few words on why',
     'first_post' => 'The first discussion or reply',
     'with_level' => ':badge, :level',
+    'with_number' => ':badge No. :number',
+    'number' => 'No. :number',
+    'number_you' => 'That’s you, :name',
+    'number_each' => 'Everyone who has it has a number of their own.',
     'level_bronze' => 'bronze',
     'level_silver' => 'silver',
     'level_gold' => 'gold',
@@ -84,10 +88,12 @@ return [
     'told_for' => ':told: :n :unit',
     'told_given' => ':name gave you :badge',
     'told_team' => 'The team gave you :badge',
+    'told_bought' => ':badge is yours now',
     'told_words' => ':told: “:words”',
     'told_before' => '{1} You earned a badge for what you did before|[2,*] You earned :count badges for what you did before',
     'mail_from' => 'From :name',
     'mail_from_team' => 'From the team',
+    'mail_bought' => 'It came with what you bought.',
     'heading_level' => ':badge, in :level',
     'next_at' => ':level comes at :n :unit.',
     'see_yours' => 'See your badges',
@@ -137,6 +143,7 @@ return [
     'gave_yourself' => 'You gave yourself a badge',
     'gave_you' => ':name gave you a badge',
     'earned' => 'You earned a badge',
+    'is_yours' => 'You have a new badge',
     'away' => 'While you were away',
     'n_new' => '{1} :count new badge|[2,*] :count new badges',
     'see_it' => 'See it',
@@ -150,6 +157,14 @@ return [
     'own_wrong' => 'That isn’t a picture we can use. Try a PNG, JPG or WebP of up to 8 MB and 25 megapixels.',
 
     'own_failed' => 'The picture didn’t get through. It may be too large, or the connection broke off. Try it once more.',
+
+    // a badge that comes with something people buy
+    'gift' => [
+        'name' => 'A badge',
+        'help' => 'One of those you give yourselves. They keep it for as long as the purchase stands, and it leaves their profile when all of the money goes back.',
+        'gone' => 'The badge isn’t there anymore, or it’s turned off.',
+        'may_not' => 'Whoever chose the badge may not give badges anymore. Choose it again.',
+    ],
 
     // the badge a course gives
     'course' => [

@@ -18,6 +18,7 @@
 - **A page for every badge**, with the people who have it, and a Badges tab on profiles.
 - **Each member decides** which of their badges show, and which one stands beside their name. How far they are is only for them.
 - **A history for your team:** who earned, gave or took back what, and why.
+- **A badge that comes with something people buy**, with the purchase's own number on it. It goes when the money goes back. For communities with Pro.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/one-dark.webp"><img src="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/one.webp" alt="One badge, Problem solver: its three levels, how far you are, and the people who have it" width="860"></picture></p>
 
@@ -51,7 +52,7 @@ When somebody earns a badge, a small card says so on the next page they open. It
 
 ## In the bell and by email
 
-An email says which badge it is and what it was for. If somebody gave it, it says who, and shows their words. What people did before you turned Badges on is one quiet line in their bell, never an email.
+An email says which badge it is and what it was for. If somebody gave it, it says who, and shows their words. What people did before you turned Badges on is one quiet line in their bell, never an email. The same goes for what comes over from another forum later.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/told-dark.webp"><img src="https://raw.githubusercontent.com/forumwright/badges/main/.github/pictures/told.webp" alt="The bell with news about four badges, and an email about a badge somebody gave, with their words" width="860"></picture></p>
 
@@ -66,6 +67,8 @@ composer require forumwright/badges
 ```
 
 Then turn it on under **Admin → Extensions** and open its settings there. Take the badges you like, and decide whether what people did before today counts. Everybody gets what they've earned over the next minutes. Whoever was here last comes first.
+
+**Updating.** Press **Update** under **Admin → Extensions → Updates**, and you're done. Updated with Composer instead? Then turn Badges off and on once under **Admin → Extensions**: that brings its tables up to date, and nobody loses anything.
 
 Badges needs Forumwright's scheduled task, the cron job from the installation. Without it, badges can only be given by hand.
 

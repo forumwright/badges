@@ -5,9 +5,10 @@ namespace Forumwright\Badges;
 use Forumwright\Courses\CourseFinished;
 use Forumwright\Extend\BaseExtender;
 use Forumwright\Extensions\Extension;
+use Forumwright\Members\Gifts\Gifts;
 use Illuminate\Contracts\Foundation\Application;
 
-/** One Shelf for the whole page, so its parts don't each ask for the badges. And a course's badge for whoever has just finished it. */
+/** One Shelf for the whole page, so its parts don't each ask for the badges. A badge as something that comes with a purchase. And a course's badge for whoever has just finished it. */
 final class Start extends BaseExtender
 {
     public function register(Application $app, Extension $extension): void
@@ -18,6 +19,7 @@ final class Start extends BaseExtender
 
     public function boot(Application $app, Extension $extension): void
     {
+        class_exists(Gifts::class) && $app->afterResolving(Gifts::class, fn (Gifts $gifts) => $gifts->add($app->make(BadgeGift::class)));
         $app['events']->listen(CourseFinished::class, function (CourseFinished $e) use ($app): void {
             try {
                 $badge = $app->make(CourseBadges::class)->give($e->user, $e->course);

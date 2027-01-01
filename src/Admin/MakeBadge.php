@@ -6,11 +6,15 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Forumwright\Admin\Hero;
 use Forumwright\Badges\Badge;
+use Forumwright\Badges\BadgeGift;
 use Forumwright\Badges\Drawing;
 use Forumwright\Badges\Files;
+use Forumwright\Badges\Held;
 use Forumwright\Badges\Rounds;
 use Forumwright\Badges\Rule;
 use Forumwright\Badges\Shelf;
+use Forumwright\Members\Gifts\Gift;
+use Forumwright\Support\Pro;
 use Illuminate\Http\UploadedFile;
 use Livewire\Attributes\Locked;
 use Livewire\WithFileUploads;
@@ -35,6 +39,9 @@ final class MakeBadge extends Page
 
     public string $line = '';
 
+    /** For whoever doesn't have it; empty: the same. */
+    public string $lineOthers = '';
+
     public string $shape = 'round';
 
     public string $color = '#2b59c3'; // look: the first of the badge colors
@@ -53,6 +60,9 @@ final class MakeBadge extends Page
 
     public bool $levels = true;
 
+    /** Only for one we give: a number comes with a purchase. */
+    public bool $numbered = false;
+
     /** @var array<int, int|string|null> 0: without levels; 1 to 3: bronze, silver, gold */
     public array $at = [0 => 1, 1 => 25, 2 => 250, 3 => 1000];
 
@@ -62,8 +72,8 @@ final class MakeBadge extends Page
         if ($badge === null) {
             return;
         }
-        $this->fill(['id' => $badge->id, 'name' => $badge->name, 'line' => $badge->line, 'shape' => $badge->shape, 'color' => $badge->color, 'picture' => $badge->picture, 'ownPath' => $badge->own_picture,
-            'auto' => $badge->rule !== null, 'rule' => $badge->rule->value ?? 'replies', 'levels' => $badge->levels]);
+        $this->fill(['id' => $badge->id, 'name' => $badge->name, 'line' => $badge->line, 'lineOthers' => (string) $badge->line_others, 'shape' => $badge->shape, 'color' => $badge->color, 'picture' => $badge->picture, 'ownPath' => $badge->own_picture,
+            'auto' => $badge->rule !== null, 'rule' => $badge->rule->value ?? 'replies', 'levels' => $badge->levels, 'numbered' => (bool) $badge->numbered]);
         $usual = Rule::from($this->rule)->usual();
         $this->at = [0 => $badge->at1 ?? $usual[0], 1 => $badge->at1 ?? $usual[0], 2 => $badge->at2 ?? $usual[1], 3 => $badge->at3 ?? $usual[2]];
     }
@@ -105,12 +115,20 @@ final class MakeBadge extends Page
         return $steps;
     }
 
+    /** A plate with a number lies where the stars of a level are. */
+    private function plates(): bool
+    {
+        return $this->numbered && ! $this->auto && BadgeGift::numbers();
+    }
+
     public function save(): void
     {
+        $this->levels = $this->levels && ! $this->plates();
         $this->name = trim($this->name);
         $this->line = trim($this->line);
+        $this->lineOthers = trim($this->lineOthers);
         $this->validate([
-            'name' => ['required', 'string', 'max:40'], 'line' => ['nullable', 'string', 'max:160'],
+            'name' => ['required', 'string', 'max:40'], 'line' => ['nullable', 'string', 'max:160'], 'lineOthers' => ['nullable', 'string', 'max:160'],
             'shape' => ['required', 'in:'.implode(',', array_keys(Drawing::art()['shapes']))], 'picture' => ['required', 'in:'.implode(',', array_keys(Drawing::art()['pictures']))],
             'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/D'], 'own' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:8192'],
         ], ['name.required' => 'Give it a name.', 'color.*' => 'A color has six digits, such as #a85800.', 'own.*' => __('badges::messages.own_wrong')]);
@@ -125,7 +143,8 @@ final class MakeBadge extends Page
         $was = $badge->own_picture;
         $own = $this->own instanceof UploadedFile ? Files::keep($this->own) : $this->ownPath;
         $badge->forceFill(['name' => $this->name, 'line' => $this->line, 'shape' => $this->shape, 'color' => strtolower($this->color), 'picture' => $this->picture, 'own_picture' => $own, 'levels' => $this->levels,
-            'rule' => $this->auto ? Rule::from($this->rule) : null, 'at1' => $steps[0], 'at2' => $steps[1] ?? null, 'at3' => $steps[2] ?? null]);
+            'rule' => $this->auto ? Rule::from($this->rule) : null, 'at1' => $steps[0], 'at2' => $steps[1] ?? null, 'at3' => $steps[2] ?? null]
+            + (Held::ready() ? ['line_others' => $this->lineOthers === $this->line ? '' : $this->lineOthers, 'numbered' => $this->numbered && ! $this->auto] : []));
         $badge->to_check = $badge->rule !== null && ($badge->to_check || $before !== [$badge->rule, $badge->at1, $badge->at2, $badge->at3, $badge->levels]);
         $badge->save();
         Files::draw($badge);
@@ -158,7 +177,7 @@ final class MakeBadge extends Page
             'hero' => $this->id === null ? $this->hero('Make a badge of your own', 'A shape, a color and a picture. Then say how people get it.', null,
                 [['v' => count(Drawing::art()['shapes']), 't' => 'shapes'], ['v' => count(Drawing::art()['pictures']), 't' => 'pictures, or your own'], ['v' => count(Rule::cases()), 't' => 'ways to earn it']]) : $this->now(Badge::query()->findOrFail($this->id)),
             'draw' => fn (int $level, bool $small = false, bool $off = false): string => 'data:image/svg+xml;base64,'.base64_encode(Drawing::svg($this->shape, $color, $this->picture, $level, $small, $off, $own)),
-            'art' => Drawing::art(), 'hex' => $color, 'shows' => $this->levels ? [1, 2, 3] : [0], 'hasOwn' => $own !== null,
+            'art' => Drawing::art(), 'hex' => $color, 'shows' => $this->levels && ! $this->plates() ? [1, 2, 3] : [0], 'plate' => $this->plates() ? Drawing::plate(17, $color) : null, 'sells' => class_exists(Gift::class) && app(Pro::class)->has('paid_groups'), 'ready' => $ready = Held::ready(), 'numbers' => $ready && BadgeGift::numbers(), 'hasOwn' => $own !== null,
             'would' => $this->auto && $steps !== null ? $shelf->would(Rule::from($this->rule), $steps) : null, 'wrong' => $this->auto && $steps === null,
             'counted' => $this->auto ? $shelf->counted() : [0, 0], 'whole' => app(Rounds::class)->whole(),
         ];

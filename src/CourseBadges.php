@@ -17,7 +17,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 final class CourseBadges
 {
     /** Shapes and pictures that say "team" by themselves. */
-    public const TEAMS = ['shield', 'crown', 'key'];
+    public const TEAMS = ['shield', 'crown', 'key', Drawing::WREATH];
 
     /** People in one step, when many get it at once. */
     public const STEP = 300;

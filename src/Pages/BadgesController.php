@@ -72,7 +72,7 @@ final class BadgesController
         $held = $user !== null && $this->shelf->shows($user, $me) ? $this->shelf->placed([$user->id])->take($this->shelf->beside()) : collect();
         abort_if($held->isEmpty(), 404);
 
-        return response()->view('badges::card', ['held' => $held, 'counts' => $this->shelf->counts()])->header('Cache-Control', 'private, max-age=60')->header('X-Robots-Tag', 'noindex');
+        return response()->view('badges::card', ['held' => $held, 'counts' => $this->shelf->counts(), 'theirs' => $user?->is($me) ?? false])->header('Cache-Control', 'private, max-age=60')->header('X-Robots-Tag', 'noindex');
     }
 
     /** One member's badges, with the words they were given with. */

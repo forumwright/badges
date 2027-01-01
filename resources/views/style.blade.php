@@ -40,6 +40,7 @@
 .badges-fan img:is(:first-child, :nth-child(5)) { translate: 0 16px; }
 .badges-fan img:nth-child(3) { z-index: 3; }
 .badges-fan img:is(:nth-child(2), :nth-child(4)) { z-index: 2; }
+/* look: a shadow */ .badges-big { flex: none; padding-inline-end: 22px; filter: drop-shadow(0 18px 20px rgb(0 0 0 / .45)); }
 /* look: a shadow */ .badges-three { flex: none; display: flex; align-items: end; gap: 10px; text-align: center; list-style: none; margin: 0; padding: 0; filter: drop-shadow(0 14px 14px rgb(0 0 0 / .35)); }
 .badges-three li { display: grid; justify-items: center; }
 .badges-three b { margin-block-start: 10px; font-size: 16.5px; }
@@ -53,6 +54,8 @@
 .badges-line .is-got u { background: #ffd34d; color: #3a2600; box-shadow: none; } /* look: gold on the dark band */
 .badges-hero .badges-note { font-size: 15.5px; display: flex; gap: 8px; align-items: center; max-inline-size: none; }
 .badges-note svg { flex: none; }
+.badges-hero .badges-no { display: inline-flex; align-items: center; gap: 10px; margin-block-start: 22px; padding: 7px 17px 7px 7px; border-radius: 99px; background: rgb(255 255 255 / .14); color: #fff; font-size: 15.5px; font-weight: 600; } /* look: on the dark band */
+.badges-no b { padding: 5px 13px; border-radius: 99px; background: linear-gradient(#ffe88a, #f0b021); color: #3a2300; white-space: nowrap; } /* look: gold, as the plate */
 
 /* The course a badge comes from. */
 .badges-from { display: inline-flex; align-items: center; gap: 13px; max-inline-size: 100%; box-sizing: border-box; margin-block-start: 22px; padding: 7px 20px 7px 7px; border-radius: 18px; background: #fff; color: #111a2e; text-decoration: none; text-align: start; line-height: 1.3; overflow-wrap: anywhere; } /* look: white on the dark band, in every theme */
@@ -108,6 +111,14 @@ a.badges-from:hover svg { translate: 3px 0; }
 .badges-quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-block-start: 14px; }
 .badges-quote { position: relative; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(140deg, color-mix(in srgb, var(--b) 12%, var(--fw-surface)), var(--fw-surface) 55%); }
 .badges-quote blockquote { margin: 0; font-size: 19px; line-height: 1.42; font-weight: 500; flex: 1; text-wrap: pretty; overflow-wrap: anywhere; }
+/* Everyone with their number. */
+.badges-wall { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(168px, 46%), 1fr)); gap: 12px; }
+.badges-wall > li { position: relative; display: grid; justify-items: center; gap: 12px; padding: 20px 10px 14px; border-radius: 16px; background: radial-gradient(90% 80% at 50% 25%, color-mix(in srgb, var(--b) 18%, var(--fw-surface)), color-mix(in srgb, var(--b) 6%, var(--fw-surface))); }
+.badges-wall > .is-me { box-shadow: inset 0 0 0 2px #e0a21a; } /* look: gold, as the plate */
+.badges-wall .badges-person { gap: 7px; max-inline-size: 100%; font-size: 14.5px; font-weight: 600; }
+.badges-wall .badges-person > a { flex: 0 1 auto; color: var(--fw-text); text-decoration: none; overflow-wrap: anywhere; }
+.badges-wall .badges-person > a:hover { color: var(--fw-accent); }
+.badges-wall > li > .badges-person ~ * { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; }
 .badges-person { display: flex; gap: 12px; align-items: center; }
 .badges-person > :nth-child(2) { flex: 1; }
 
@@ -142,7 +153,7 @@ a.badges-from:hover svg { translate: 3px 0; }
 @container (max-width: 720px) {
   .badges-hero { flex-direction: column; align-items: stretch; padding: 24px 20px 22px; gap: 18px; min-block-size: 0; }
   .badges-hero h1 { font-size: 33px; } .badges-hero p { font-size: 16.5px; } .badges-white { inline-size: 100%; }
-  :is(.badges-fan, .badges-three) { order: -1; align-self: center; }
+  :is(.badges-fan, .badges-three, .badges-big) { order: -1; align-self: center; } .badges-big { padding: 0; } .badges-big img { inline-size: 200px; block-size: 200px; }
   .badges-fan img + img { margin-inline-start: -26px; } .badges-fan img:only-child { inline-size: 170px; block-size: 170px; }
   .badges-fan img:is(:first-child, :nth-child(5)):not(:only-child) { inline-size: 74px; block-size: 74px; } .badges-fan img:is(:nth-child(2), :nth-child(4)) { inline-size: 92px; block-size: 92px; } .badges-fan img:nth-child(3) { inline-size: 122px; block-size: 122px; }
   .badges-three { gap: 4px; } .badges-three li:nth-child(1) img { inline-size: 82px; block-size: 82px; } .badges-three li:nth-child(2) img { inline-size: 98px; block-size: 98px; } .badges-three li:nth-child(3) img { inline-size: 112px; block-size: 112px; }

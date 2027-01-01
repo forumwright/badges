@@ -28,7 +28,7 @@ final class BadgeNews implements Lines
     {
         $held = Held::query()->now()->where('user_id', $reader->id)->with('giver:id,display_name,anonymized_at')->get()->keyBy('badge_id');
         $badges = $this->shelf->known($held->keys()->all());
-        $held = $held->intersectByKeys($badges->all());
+        $held = $held->intersectByKeys($badges->all())->each(fn (Held $h) => $h->setRelation('badge', $badges[$h->badge_id]));
         $out = [];
         foreach ($told as $t) {
             if ($t->about === self::BEFORE) {
@@ -66,6 +66,9 @@ final class BadgeNews implements Lines
             $for = $badge->course?->title();
             $text = $short = $for === null ? $named : __('badges::messages.course.told', ['badge' => $badge->name, 'course' => $for]);
             $more = [$for === null ? null : $badge->forCourse().'.', $badge->line];
+        } elseif ($held->bought && $t->by === null) {
+            $text = $short = __('badges::messages.told_bought', ['badge' => $held->title()]);
+            $more = [__('badges::messages.mail_bought'), $badge->line];
         } elseif ($given) {
             $short = $t->by !== null ? __('badges::messages.told_given', ['name' => $t->names, 'badge' => $badge->title($level)]) : __('badges::messages.told_team', ['badge' => $badge->title($level)]);
             $text = $held->words === null ? $short : __('badges::messages.told_words', ['told' => $short, 'words' => $held->words]);
@@ -85,7 +88,7 @@ final class BadgeNews implements Lines
             bold: $t->by !== null ? [$t->names, $badge->name] : $badge->name,
             picture: $this->picture($badge, $level),
             wide: Files::mail($badge, $level, true),
-            heading: $badge->levels ? __('badges::messages.heading_level', ['badge' => $badge->name, 'level' => __('badges::messages.level_'.Badge::LEVELS[max(1, $level)])]) : $badge->name,
+            heading: $badge->levels ? __('badges::messages.heading_level', ['badge' => $badge->name, 'level' => __('badges::messages.level_'.Badge::LEVELS[max(1, $level)])]) : $held->title(),
             more: array_values(array_filter($more, fn (?string $s) => $s !== null && $s !== '')),
             button: __('badges::messages.see_yours'),
         );

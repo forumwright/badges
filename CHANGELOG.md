@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+
+**Updated with Composer?** Turn Badges off and on once under Admin → Extensions. That brings its tables up to date, and nobody loses anything. Until then everything you had keeps working, and Admin → Badges reminds you. Updated under Admin → Extensions? Then there's nothing to do.
+
+New:
+
+- **A badge can come with something people buy.** With Pro, a product under Payments has “A badge” under “What they get”. People get it the moment they've paid, a guest with their account. It goes when all of the money goes back, and rests while a bank looks into a dispute. Pick one of the badges you give yourselves.
+- **Everyone's own number.** Such a badge can show the number of the purchase on a plate: on its page, on profiles, on the small card and in the bell. Its page shows everyone who has it, in the order of their numbers. The switch is in Admin → Badges, where you make the badge. The number needs Forumwright 0.1.2.
+- **Another sentence for others.** A badge can speak to whoever has it (“You believed in this one.”) and say something else to everybody who doesn't. Leave it empty, and everybody reads the same.
+- **An oak wreath and an acorn** to draw with. The wreath is always in gold, or in the metal of its level, and only for your own badges, never for a course's.
+
+Fixed:
+
+- After an import from another forum, everybody got a notification and an email for each badge their old posts and years had earned. They still get the badges, and now it's one line in the bell and no email, like what people did before you turned Badges on. The same goes for discussions a command writes with an older date.
+- Under Badge history and Course badges, the links to more pages were a large arrow across the screen as soon as there were more than one page.
+
 ## 1.3.0
 
 This version needs Forumwright 0.1.1 or newer. On an older one you keep Badges 1.1.0. There's no 1.2.0: what was planned for it is in here.

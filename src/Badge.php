@@ -11,7 +11,8 @@ use Illuminate\Support\Str;
 /**
  * @property int $id
  * @property string $name
- * @property string $line
+ * @property string $line for whoever has it, and for everybody when there's no other
+ * @property string $line_others for everybody else
  * @property string $shape
  * @property string $color
  * @property string $picture
@@ -22,6 +23,7 @@ use Illuminate\Support\Str;
  * @property int|null $at2
  * @property int|null $at3
  * @property bool $enabled
+ * @property bool $numbered everyone's drawing shows the number of the purchase it came with
  * @property int $position
  * @property string $drawn
  * @property bool $to_check
@@ -39,7 +41,7 @@ final class Badge extends Model
 
     protected function casts(): array
     {
-        return ['rule' => Rule::class, 'levels' => 'boolean', 'enabled' => 'boolean', 'to_check' => 'boolean',
+        return ['rule' => Rule::class, 'levels' => 'boolean', 'numbered' => 'boolean', 'enabled' => 'boolean', 'to_check' => 'boolean',
             'at1' => 'integer', 'at2' => 'integer', 'at3' => 'integer', 'position' => 'integer'];
     }
 
@@ -92,6 +94,12 @@ final class Badge extends Model
         $title = $this->ofCourse() ? $this->course?->title() : null;
 
         return $title === null ? null : __('badges::messages.course.for', ['course' => $title]);
+    }
+
+    /** @param bool $theirs whoever reads it has this badge */
+    public function lineFor(bool $theirs): string
+    {
+        return $theirs || (string) $this->line_others === '' ? $this->line : $this->line_others;
     }
 
     public function url(): string

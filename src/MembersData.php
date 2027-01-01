@@ -52,7 +52,7 @@ final class MembersData extends BaseExtender
             $courses = CourseBadge::query()->whereNotNull('badge_id')->whereIn('badge_id', DB::table('forumwright_badges_held')->where('user_id', $me)->select('badge_id'))->with('of')->get()->keyBy('badge_id')->map(fn (CourseBadge $c) => $c->title());
             $mine = $given = [];
             foreach (DB::table('forumwright_badges_held')->where('user_id', $me)->lazyById(500) as $h) {
-                $mine[] = ['badge' => $badges[$h->badge_id], 'level' => $level((int) $h->level), 'since' => $day($h->since), ...($courses->has($h->badge_id) ? ['for_finishing' => $courses[$h->badge_id]] : []), 'given_by_the_team' => $h->given_by !== null,
+                $mine[] = ['badge' => $badges[$h->badge_id], 'level' => $level((int) $h->level), 'since' => $day($h->since), ...($courses->has($h->badge_id) ? ['for_finishing' => $courses[$h->badge_id]] : []), 'given_by_the_team' => $h->given_by !== null, 'came_with_a_purchase' => (bool) ($h->bought ?? false), 'its_number' => isset($h->number) ? (int) $h->number : null,
                     'beside_your_name' => $h->place === null ? null : (int) $h->place, 'hidden' => (bool) $h->hidden, 'taken_back' => $day($h->taken_at)];
             }
             foreach (DB::table('forumwright_badges_held as h')->join('users as u', 'u.id', '=', 'h.user_id')->where('h.given_by', $me)->whereNull('u.anonymized_at')

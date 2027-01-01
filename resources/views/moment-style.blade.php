@@ -7,7 +7,7 @@
 .badges-moment.is-in { position: relative; inset: auto; inline-size: auto; z-index: auto; }
 .badges-moment-m { position: relative; flex: none; display: flex; filter: drop-shadow(0 12px 12px rgb(0 0 0 / .45)); }
 .badges-moment-m img { max-inline-size: none; }
-.badges-moment-m img + img { margin-inline-start: -46px; }
+.badges-moment-m .badges-medal + .badges-medal { margin-inline-start: -46px; }
 .badges-moment-t { min-inline-size: 0; flex: 1; overflow-wrap: anywhere; }
 .badges-moment small { display: block; color: #d9e0f7; font-size: 14px; font-weight: 600; } /* look: on the dark card */
 .badges-moment b { display: block; font-size: 21px; line-height: 1.2; letter-spacing: -.01em; padding-inline-end: 24px; }
@@ -22,11 +22,11 @@
 .badges-moment.is-gone { opacity: 0; transition: opacity .25s; }
 @media (prefers-reduced-motion: no-preference) {
   .badges-moment.is-new { animation: badges-in .5s cubic-bezier(.2, 1.2, .3, 1) both; }
-  .is-new .badges-moment-m img:only-of-type { animation: badges-spin 1s .1s cubic-bezier(.2, .9, .25, 1) both; }
+  .is-new .badges-moment-m:not(.is-many) > .badges-medal { animation: badges-spin 1s .1s cubic-bezier(.2, .9, .25, 1) both; }
   .is-new i { animation: badges-spark 1s .55s ease-out both; }
 }
 @keyframes badges-in { from { translate: 0 130%; opacity: 0; } }
 @keyframes badges-spin { from { transform: perspective(500px) rotateY(-540deg) scale(.4); } }
 @keyframes badges-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(-30px); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-86px - var(--d))) rotate(200deg) scale(.5); } }
-@media (max-width: 560px) { .badges-moment:not(.is-in) { inset-inline: 12px; inset-block-end: max(84px, calc(env(safe-area-inset-bottom) + 74px)); inline-size: auto; gap: 14px; padding: 16px 14px; } .badges-moment:not(.is-in) .badges-moment-m img { inline-size: 92px; block-size: 92px; } .badges-moment:not(.is-in) .badges-moment-m img:not(:only-of-type) { inline-size: 64px; block-size: 64px; } .badges-moment:not(.is-in) b { font-size: 19px; } }
+@media (max-width: 560px) { .badges-moment:not(.is-in) { inset-inline: 12px; inset-block-end: max(84px, calc(env(safe-area-inset-bottom) + 74px)); inline-size: auto; gap: 14px; padding: 16px 14px; } .badges-moment:not(.is-in) .badges-moment-m img { inline-size: 92px; block-size: 92px; } .badges-moment:not(.is-in) .is-many img { inline-size: 64px; block-size: 64px; } .badges-moment:not(.is-in) b { font-size: 19px; } }
 </style>

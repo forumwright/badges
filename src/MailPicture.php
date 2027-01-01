@@ -97,9 +97,12 @@ final class MailPicture
         [$size, $fit] = Drawing::sizes($shape, $level);
         $unit = self::SIDE / 200;
         if ($own === null) {
+            if ($shape === Drawing::WREATH && $picture === 'acorn') {
+                imagecopy($under, self::part('sprout'), 0, 0, 0, 0, self::SIDE, self::SIDE);
+            }
             $side = (int) round(144 * $fit * $size * $unit);
             $at = intdiv(self::SIDE - $side, 2);
-            imagecopyresampled($under, self::part('picture/'.$picture), $at, $at + (int) round(($shape === 'star' ? 4 : 0) * $size * $unit), 0, 0, $side, $side, self::SIDE, self::SIDE);
+            imagecopyresampled($under, self::part('picture/'.$picture), $at, $at + (int) round((['star' => 4, Drawing::WREATH => -3][$shape] ?? 0) * $size * $unit), 0, 0, $side, $side, self::SIDE, self::SIDE);
         } else {
             imagecopy($under, self::inside($own, $shape, $size), 0, 0, 0, 0, self::SIDE, self::SIDE);
         }

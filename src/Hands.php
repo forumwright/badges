@@ -8,7 +8,7 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Giving a badge by hand and taking one back, and what a member chooses to show. Whoever calls this has checked the permission.
+ * Giving a badge by hand or with a purchase and taking one back, and what a member chooses to show. Whoever calls this has checked the permission.
  *
  * Every step here writes first and looks then. So two people at once wait for each other, on SQLite too: it knows no "for update", and
  * whoever looks first there is turned away when it comes to writing.
@@ -20,25 +20,33 @@ final class Hands
     /** @return bool false when they have it already, at this level or a higher one */
     public function give(Badge $badge, User $to, int $level, ?string $words, User $by): bool
     {
+        return $this->land($badge, $to, $level, $words, $by);
+    }
+
+    /** It comes with something they bought. @return bool false when they have it already */
+    public function sell(Badge $badge, User $to): bool
+    {
+        return $this->land($badge, $to, $badge->levels ? 1 : 0, null, null);
+    }
+
+    /** @param User|null $by empty: it came with a purchase */
+    private function land(Badge $badge, User $to, int $level, ?string $words, ?User $by): bool
+    {
         $given = $this->db->transaction(function () use ($badge, $to, $level, $words, $by): bool {
             $this->db->table('forumwright_badges_members')->insertOrIgnore(['user_id' => $to->id]); // not counted yet
-            $held = Held::query()->where('badge_id', $badge->id)->where('user_id', $to->id)->lockForUpdate()->first();
-            if ($held !== null && $held->taken_at === null && $held->level >= $level) {
+            // First the row, then its lock. Locked before it's there, MySQL holds the place beside it too, and two people who get the same badge at once stop each other.
+            $row = ['badge_id' => $badge->id, 'user_id' => $to->id];
+            $new = $this->db->table('forumwright_badges_held')->insertOrIgnore($row + ['level' => $level, 'since' => now()]) === 1;
+            $held = Held::query()->where($row)->lockForUpdate()->firstOrFail();
+            if (! $new && $held->taken_at === null && $held->level >= $level) {
                 return false;
             }
-            $held ??= new Held(['badge_id' => $badge->id, 'user_id' => $to->id]);
-            $held->forceFill(['level' => $level, 'since' => now(), 'given_by' => $by->id, 'words' => $words, 'taken_at' => null, 'seen' => false])->save();
-            $own = $this->db->table('forumwright_badges_members')->where('user_id', $to->id)->first(['chose', 'moment']);
-            if (! $own->chose) {
-                $this->order($to, [$held->id, ...$this->placed($to)->modelKeys()]);
-            }
-            $this->note($badge, $to, 'given', $level, $words, $by);
-            if (Shelf::inBell()) {
-                app(Tell::class)->member($to->id, BadgeNews::KIND, about: $badge->id.':'.$level, by: $by);
-            }
-            if ($own->moment) {
-                $this->giver->news([$to->id => 1]);
-            }
+            $bought = $by === null || ($held->taken_at === null && $held->bought); // a higher level by hand leaves the purchase with it
+            $held->forceFill(['level' => $level, 'since' => now(), 'given_by' => $by?->id, 'words' => $words, 'taken_at' => null, 'seen' => false]
+                + (array_key_exists('bought', $held->getAttributes()) ? ['bought' => $bought, 'number' => $by !== null && $bought ? $held->number : null] : []))->save(); // without them: Held::ready()
+            $this->place($to, $held);
+            $this->note($badge, $to, $by === null ? 'bought' : 'given', $level, $words, $by);
+            $this->tell($held, $by);
 
             return true;
         }, 3); // nothing leaves the database before it's through, so it may be tried again
@@ -47,15 +55,70 @@ final class Hands
         return $given;
     }
 
-    /** The rule won't give it to them again. They aren't told. */
-    public function take(Held $held, ?string $why, User $by): void
+    /** Until they choose, their newest stands beside their name. */
+    private function place(User $to, Held $held): void
+    {
+        if (! $this->db->table('forumwright_badges_members')->where('user_id', $to->id)->value('chose')) {
+            $this->order($to, [$held->id, ...$this->placed($to)->modelKeys()]);
+        }
+    }
+
+    private function tell(Held $held, ?User $by): void
+    {
+        if (Shelf::inBell()) {
+            app(Tell::class)->member($held->user_id, BadgeNews::KIND, about: $held->badge_id.':'.$held->level, by: $by);
+        }
+        if ($this->db->table('forumwright_badges_members')->where('user_id', $held->user_id)->value('moment')) {
+            $this->giver->news([$held->user_id => 1]);
+        }
+    }
+
+    /**
+     * One that came with a purchase and went with it is back, with the day they first had it, and nobody is told: number() knows in a
+     * moment whether it's the same purchase, after a dispute, or a new one.
+     */
+    public function comeBack(Held $held): bool
+    {
+        $back = $this->db->transaction(function () use ($held): bool {
+            if (Held::query()->whereKey($held->id)->whereNotNull('taken_at')->update(['taken_at' => null, 'seen' => true]) === 0) {
+                return false; // somebody else just did
+            }
+            $this->place($held->user, $held);
+            $this->note($held->badge, $held->user, 'bought', $held->level, null, null);
+
+            return true;
+        }, 3);
+        Shelf::forgetCounts();
+
+        return $back;
+    }
+
+    /** @param bool $back it came back just now: with another number it's a new one, with its own day, and they're told */
+    public function number(int $badge, User $of, ?int $number, bool $back = false): void
+    {
+        $this->db->transaction(function () use ($badge, $of, $number, $back): void {
+            $q = fn () => Held::query()->where('badge_id', $badge)->where('user_id', $of->id);
+            $changed = $q()->where(fn ($q) => $number === null ? $q->whereNotNull('number') : $q->whereNull('number')->orWhere('number', '<>', $number))->update(['number' => $number]) > 0;
+            if ($changed && $back && ($held = $q()->first()) !== null) {
+                $held->forceFill(['since' => now(), 'seen' => false])->save();
+                $this->tell($held, null);
+            }
+        }, 3);
+    }
+
+    /**
+     * The rule won't give it to them again. They aren't told.
+     *
+     * @param  User|null  $by  empty: the money for what it came with went back
+     */
+    public function take(Held $held, ?string $why, ?User $by): void
     {
         $this->db->transaction(function () use ($held, $why, $by): void {
             if (Held::query()->now()->whereKey($held->id)->update(['taken_at' => now(), 'place' => null, 'seen' => true]) === 0) {
                 return; // somebody else just did
             }
             $this->order($held->user, $this->placed($held->user)->modelKeys());
-            $this->note($held->badge, $held->user, 'taken', $held->level, $why, $by);
+            $this->note($held->badge, $held->user, $by === null ? 'refunded' : 'taken', $held->level, $why, $by);
         }, 3);
         Shelf::forgetCounts();
     }
@@ -123,8 +186,8 @@ final class Hands
         return Held::query()->now()->where('user_id', $member->id)->whereNotNull('place')->orderBy('place')->get();
     }
 
-    private function note(Badge $badge, User $member, string $what, int $level, ?string $why, User $by): void
+    private function note(Badge $badge, User $member, string $what, int $level, ?string $why, ?User $by): void
     {
-        $this->db->table('forumwright_badges_history')->insert(['badge_id' => $badge->id, 'user_id' => $member->id, 'what' => $what, 'level' => $level, 'why' => $why, 'by_id' => $by->id, 'created_at' => now()]);
+        $this->db->table('forumwright_badges_history')->insert(['badge_id' => $badge->id, 'user_id' => $member->id, 'what' => $what, 'level' => $level, 'why' => $why, 'by_id' => $by?->id, 'created_at' => now()]);
     }
 }

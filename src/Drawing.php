@@ -8,6 +8,8 @@ namespace Forumwright\Badges;
  *
  * No see-through group (opacity on a <g>) and no filter on a part of it: Chrome on Android then draws pieces of the page in the wrong
  * place, with magenta patches. A filter over the whole drawing is fine; a course's badge, pale on a book that isn't, does without.
+ *
+ * The wreath of oak leaves and the plate with a number are put together only here, not in the design.
  */
 final class Drawing
 {
@@ -22,6 +24,19 @@ final class Drawing
     public const ON_BOOK = .9;
 
     public const RAISED = -11;
+
+    /** Always gold, or its level's metal, and on leaves instead of a plate. Only the team's badges have it. */
+    public const WREATH = 'oak';
+
+    /** Where the plate with a number lies, and the most digits it has room for. */
+    private const PLATE = 73;
+
+    public const DIGITS = 4;
+
+    /** Digits of our own, as strokes 9 wide between -17 and 17: how wide each is, and its line. */
+    private const FIGURES = [[26, 'M0-12.5C5.5-12.5 8.5-8 8.5 0S5.5 12.5 0 12.5S-8.5 8-8.5 0S-5.5-12.5 0-12.5Z'], [17, 'M-6.5-8.5L2.5-13V17'], [25, 'M-8-6.5C-7.5-10.5-4.5-12.5-.5-12.5C4.5-12.5 7.5-9.5 7.5-5.5C7.5-1 3-1-8 12.5H9.5'],
+        [25, 'M-7.5-12.5H6L-1-3.5C5-4 8-.5 8 4.200C8 9.5 4.5 12.5-.5 12.5C-4.5 12.5-7.5 10.5-8.5 7'], [28, 'M3.5-17L-8.5 7.5H11.5M5.5-2V17'], [25, 'M8-12.5H-5.5L-6.5-1.5C-4.5-3.5-2.5-4 0-4C5-4 8-.8 8 4C8 9.5 4.5 12.5-.5 12.5C-4.5 12.5-7.300 10.5-8.300 7'],
+        [26, 'M5-16L-6.5 .5M0-4C5-4 8.200-.8 8.200 4.200S5 12.5 0 12.5S-8.200 9.300-8.200 4.200S-5-4 0-4Z'], [24, 'M-8.5-12.5H7L-3 17'], [26, 'M0-12.5C4-12.5 6.700-10.5 6.700-7S4-1.5 0-1.5S-6.700-3.5-6.700-7S-4-12.5 0-12.5ZM0-1.5C5-1.5 8.300 1 8.300 5.5S5 12.5 0 12.5S-8.300 10-8.300 5.5S-5-1.5 0-1.5Z'], [26, 'M-5 16L6.5-.5M0 4C-5 4-8.200 .8-8.200-4.200S-5-12.5 0-12.5S8.200-9.300 8.200-4.200S5 4 0 4Z']];
 
     /** light, middle, dark, edge */
     private const METALS = [1 => ['#ffd8ae', '#d88b4c', '#8a4517', '#5f2c0c'], 2 => ['#ffffff', '#bcc7d6', '#6f7c90', '#475266'], 3 => ['#fff6bf', '#f8c630', '#b27205', '#7a4a00']];
@@ -63,8 +78,10 @@ final class Drawing
         $picture = isset($art['pictures'][$picture]) ? $picture : 'star';
         $path = $art['shapes'][$shape];
         $base = self::known($color);
-        $m = self::METALS[$level] ?? [self::mix($base, '#ffffff', .82), self::mix($base, '#ffffff', .42), self::mix($base, '#000000', .18), self::mix($base, '#000000', .5)];
-        $rich = $level > 1 && ! $small; // silver and gold lie on a plate
+        $oak = $shape === self::WREATH;
+        $m = self::METALS[$level] ?? ($oak ? self::METALS[3] : null) ?? [self::mix($base, '#ffffff', .82), self::mix($base, '#ffffff', .42), self::mix($base, '#000000', .18), self::mix($base, '#000000', .5)];
+        $rich = $level > 1 && ! $small && ! $oak; // silver and gold lie on a plate
+        $sprout = $oak && $own === null && $picture === 'acorn' ? '<g'.($small ? ' transform="translate(0 15) scale(1.14)"' : '').'>'.$art['parts']['sprout'].'</g>' : ''; // it grows over the rim
         $inner = $small ? .8 : .815;
         [$size, $fit] = self::sizes($shape, $level, $small);
         $night = fn (float $much) => self::mix($base, '#050914', $much);
@@ -76,19 +93,21 @@ final class Drawing
             .($off ? self::pale($base) : '');
         $edge = 'stroke="'.$m[3].'" stroke-width="1.5"';
         $plate = match (true) {
+            $oak && ! $small => '<g stroke-linejoin="round"><path d="'.$art['parts']['leaves'].'" transform="translate(0 2.5)" fill="'.$m[3].'" fill-opacity=".55"/><path d="'.$art['parts']['leaves'].'" fill="'.$m[1].'" stroke="'.$m[3].'" stroke-width="1.7"/><path d="'.$art['parts']['halves'].'" fill="'.$m[2].'" fill-opacity=".42"/><path d="'.$art['parts']['veins'].'" fill="none" stroke="'.$m[3].'" stroke-opacity=".75" stroke-width="1.5" stroke-linecap="round"/></g>',
             ! $rich => '',
             $level === 2 => '<path d="'.$art['parts']['scallop'].'" fill="url(#m)" '.$edge.'/><path d="'.$art['parts']['scallop'].'" transform="scale(.955)" fill="'.$m[2].'" fill-opacity=".45"/>',
             default => '<path d="'.$art['parts']['sunburst'].'" fill="url(#m)" '.$edge.'/><path d="'.$art['parts']['sunburst2'].'" fill="'.$m[2].'" fill-opacity=".55"/>',
         };
 
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200"><defs>'.$defs.'</defs><g'.($off ? ' filter="url(#o)"' : '').'>'.$plate
-            .'<g transform="scale('.$size.')"><path d="'.$path.'" transform="translate(0 3)" fill="'.$m[3].'" fill-opacity=".55"/><path d="'.$path.'" fill="url(#m)" stroke="'.$m[3].'" stroke-width="'.($small ? 5 : 1.8).'"/>'
+            .'<g transform="'.($sprout !== '' && $small ? 'translate(0 12) ' : '').'scale('.$size.')"><path d="'.$path.'" transform="translate(0 3)" fill="'.$m[3].'" fill-opacity=".55"/><path d="'.$path.'" fill="url(#m)" stroke="'.$m[3].'" stroke-width="'.($small ? 5 : 1.8).'"/>'
             .($small ? '' : '<path d="'.$path.'" transform="scale(.9)" fill="url(#v)"/>')
-            .($rich ? '<path d="'.$path.'" transform="scale(.905)" fill="none" stroke="'.$m[0].'" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 9.5"/>' : '')
+            .($rich || ($oak && ! $small) ? '<path d="'.$path.'" transform="scale(.905)" fill="none" stroke="'.$m[0].'" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 9.5"/>' : '')
             .'<path d="'.$path.'" transform="scale('.$inner.')" fill="url(#e)" stroke="'.$night(.55).'" stroke-width="'.($small ? 3 : 2).'"/>'
+            .($sprout === '' ? '' : '</g>'.$sprout.'<g transform="'.($small ? 'translate(0 12) ' : '').'scale('.$size.')">')
             .($own === null
                 ? ($small ? '' : '<g clip-path="url(#i)"><path d="'.$art['parts']['rays'].'" fill="#fff" fill-opacity=".075"/></g>')
-                    .'<g transform="translate(0 '.($shape === 'star' ? 4 : 0).') scale('.$fit.')">'.($small ? '' : '<g transform="translate(3 5)" fill-opacity=".3" stroke-opacity=".3">'.$art['shadows'][$picture].'</g>').'<use href="#p"/></g>'
+                    .'<g transform="translate(0 '.($shape === 'star' ? 4 : ($oak ? -3 : 0)).') scale('.$fit.')">'.($small ? '' : '<g transform="translate(3 5)" fill-opacity=".3" stroke-opacity=".3">'.$art['shadows'][$picture].'</g>').'<use href="#p"/></g>'
                 : '<g clip-path="url(#i)"><image href="'.$own.'" x="-70" y="-70" width="140" height="140" preserveAspectRatio="xMidYMid slice"/></g>')
             .($small ? '' : '<g clip-path="url(#i)"><path d="M-90-90H90V-52Q0-6-90-22Z" fill="#fff" fill-opacity=".13"/></g>')
             .'</g>'.($level > 0 && ! $small ? self::ribbon($level, $m, $edge) : '').'</g></svg>';
@@ -97,9 +116,40 @@ final class Drawing
     /** @return array{float, float} how big the frame is in the whole, and the picture in the frame */
     public static function sizes(string $shape, int $level, bool $small = false): array
     {
+        if ($shape === self::WREATH) {
+            return $small ? [1.02, 1.12] : [.85, .98];
+        }
         $rich = $level > 1 && ! $small;
 
         return [$small ? 1.12 : ($rich ? ($shape === 'tile' ? .85 : .92) : 1.08), round(($small ? 1.17 : ($rich ? 1.02 : 1.04)) * (['star' => .78, 'diamond' => .88][$shape] ?? .94), 2)];
+    }
+
+    /**
+     * Somebody's own number on a plate, to lie on their badge: the drawing itself is one file for everybody. Null when there's no number,
+     * or no room for it: then it only stands in the words beside it.
+     */
+    public static function plate(?int $number, string $color): ?string
+    {
+        if ($number === null || $number < 1 || strlen((string) $number) > self::DIGITS) {
+            return null;
+        }
+        $digits = array_map(fn (string $d): array => self::FIGURES[(int) $d], str_split((string) $number));
+        $wide = array_sum(array_column($digits, 0)) + 1.5 * (count($digits) - 1);
+        $x = -$wide / 2;
+        $lines = '';
+        foreach ($digits as [$w, $line]) {
+            $lines .= '<path d="'.$line.'" transform="translate('.round($x + $w / 2, 2).' 0)"/>';
+            $x += $w + 1.5;
+        }
+        $base = self::known($color);
+        [$light, $gold, $dark, $edge] = self::METALS[3];
+        $line = 'stroke="'.$edge.'" stroke-width="1.8" stroke-linejoin="round"';
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" aria-hidden="true"><g transform="translate(0 '.self::PLATE.')">'
+            .'<path d="M-82-10H-50V24H-82L-70 7ZM82-10H50V24H82L70 7Z" fill="'.self::mix($base, '#000000', .18).'" '.$line.'/><path d="M-60-10H-50V24H-60ZM60-10H50V24H60Z" fill="'.self::mix($base, '#000000', .55).'"/>'
+            .'<rect x="-56" y="-24" width="112" height="48" rx="12" fill="'.$gold.'" '.$line.'/><path d="M-54-12A10 10 0 0 1-44-22H44A10 10 0 0 1 54-12V1H-54Z" fill="'.self::mix($gold, $light, .55).'"/>'
+            .'<rect x="-51.5" y="-19.5" width="103" height="39" rx="8" fill="none" stroke="#fffbe0" stroke-width="1.7"/>'
+            .'<g transform="scale('.round(min(1.02, 97 / $wide), 3).')" fill="none" stroke="#3d2300" stroke-width="9" stroke-linejoin="round">'.$lines.'</g></g></svg>';
     }
 
     /** The band across the bottom, with one star for each level. */

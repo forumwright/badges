@@ -37,7 +37,7 @@ final class Beside
     private function link(array $held): HtmlString
     {
         $first = $held[0];
-        $names = implode(', ', array_map(fn (Held $h) => $h->badge->title($h->level), $held));
+        $names = implode(', ', array_map(fn (Held $h) => $h->title(), $held));
         $pictures = implode('', array_map(fn (Held $h) => '<img src="'.e(Files::url($h->badge, $h->level, small: true)).'" width="20" height="20" alt="" loading="lazy" decoding="async" style="will-change: transform">', $held)); // components/medal.blade.php says why
 
         return new HtmlString('<a class="badges-beside" style="display:inline-flex;gap:3px;vertical-align:-4px" data-badges="'.$first->user_id.'" href="'

@@ -21,6 +21,7 @@
     @else
         <x-forumwright::admin.hero :hero="$hero"><a class="fh-do" href="{{ \Forumwright\Badges\Admin\MakeBadge::getUrl() }}">{{ Icons::svg('plus', 18) }} New badge</a></x-forumwright::admin.hero>
         @include('badges::admin.places', ['here' => \Forumwright\Badges\Admin\BadgesAdmin::class])
+        @include('badges::admin.ready')
         <section class="bga-card" aria-label="All badges">
             <div class="bga-head"><span>All badges</span><a class="bga-see" href="{{ route('badges.index') }}">{{ Icons::svg('medal', 18) }}See the page</a></div>
             @foreach ($badges as $b)

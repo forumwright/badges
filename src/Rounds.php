@@ -16,6 +16,9 @@ use Illuminate\Support\Collection;
  * A round through everyone runs beside it: at once when badges are new, and then once a day, for what leaves no trace to look
  * for (years as a member, an old question that got its answer, an import). It goes in steps, each one transaction that also
  * notes how far it is. So it can be stopped anywhere, even in the middle of a step, and goes on where it was.
+ *
+ * An old day isn't news. What an import or a command brings in has the day it was written, long before we looked last: it counts,
+ * and whoever earns something with it finds one line in the bell and gets no email.
  */
 final class Rounds
 {
@@ -30,11 +33,17 @@ final class Rounds
     /** How long a row may take to appear after its number was given out, in seconds. */
     private const LATE = 600;
 
-    /** @var array{to?: array<string, int>, changed?: int, check?: array{badge: int, after: int}|null, round?: array{after: int, began: int, first: bool}|null, rounded?: int, whole?: bool, many?: bool, step?: int} */
+    /** Best answers come last in an import, when their people have been counted already. So for this long after it, in seconds, they and the round are quiet. */
+    private const CALM = 172800;
+
+    /** @var array{to?: array<string, int>, changed?: int, brought?: int, check?: array{badge: int, after: int}|null, round?: array{after: int, began: int, first: bool}|null, rounded?: int, whole?: bool, many?: bool, step?: int} */
     private array $state = [];
 
     /** How many badges the step gave: then what pages keep about the counts is out of date. */
     private int $gave = 0;
+
+    /** @var list<int> whoever something was brought in for since the last run */
+    private array $brought = [];
 
     /** @var list<Closure(): mixed> what to note about rows to look at again, once their people are counted */
     private array $write = [];
@@ -114,8 +123,9 @@ final class Rounds
     /**
      * @param  Collection<int, Badge>  $badges
      * @param  list<int>  $ids
+     * @param  list<int>  $quiet  who of them did it before, and isn't told by email
      */
-    private function count(Collection $badges, array $ids): void
+    private function count(Collection $badges, array $ids, array $quiet): void
     {
         $joined = $ids === [] ? collect() : Counter::people()->whereKey($ids)->pluck('created_at', 'id');
         if ($joined->isEmpty()) {
@@ -129,7 +139,9 @@ final class Rounds
             ['user_id'], [...Rule::columns(), 'counted_at'],
         );
         // Until everyone has been counted once, what's found is from before: also for someone who writes something in those minutes.
-        $this->gave += $this->giver->check($badges, $this->withYears($numbers, $joined), before: ! ($this->state['whole'] ?? false) || ($this->state['many'] ?? false));
+        $before = ! ($this->state['whole'] ?? false) || ($this->state['many'] ?? false) ? $numbers : array_intersect_key($numbers, array_flip($quiet));
+        $this->gave += $this->giver->check($badges, $this->withYears($before, $joined), before: true);
+        $this->gave += $this->giver->check($badges, $this->withYears(array_diff_key($numbers, $before), $joined));
     }
 
     /**
@@ -179,7 +191,9 @@ final class Rounds
 
                 return;
             }
-            $this->count($badges, array_map(intval(...), $ids));
+            // Everybody here has been counted before, but for who was brought in.
+            $known = $this->calm() ? [] : $this->db->table('forumwright_badges_members')->whereIn('user_id', $ids)->whereNotNull('counted_at')->pluck('user_id')->all();
+            $this->count($badges, array_map(intval(...), $ids), array_diff($ids, $known));
         });
 
         return $ids !== [];
@@ -235,10 +249,10 @@ final class Rounds
         $last = array_pop($some) ?? [];
         $this->state = $was;
         foreach ($some as $ids) {
-            $this->step(fn () => $this->count($badges, $ids));
+            $this->step(fn () => $this->count($badges, $ids, $this->brought));
         }
         $this->step(function () use ($badges, $last, $is): void {
-            $this->count($badges, $last);
+            $this->count($badges, $last, $this->brought);
             foreach ($this->write as $do) {
                 $do();
             }
@@ -251,15 +265,17 @@ final class Rounds
     /** @return list<int> members to count again */
     private function changed(): array
     {
-        $who = [];
+        $who = $this->brought = [];
         foreach (['posts', 'replies', 'reactions', 'group_members'] as $source) {
             array_push($who, ...$this->newRows($source));
         }
         $since = Carbon::createFromTimestamp(($this->state['changed'] ?? now()->getTimestamp()) - 120);
         $this->state['changed'] = now()->getTimestamp();
         // These change a row that was there already. An old question that gets its best answer today waits for the daily round.
-        array_push($who, ...$this->db->table('posts as p')->join('replies as r', 'r.id', '=', 'p.solved_reply_id')
-            ->where('p.created_at', '>=', now()->subDays(30))->where('p.updated_at', '>=', $since)->limit(self::NEW)->pluck('r.user_id')->all());
+        $best = $this->db->table('posts as p')->join('replies as r', 'r.id', '=', 'p.solved_reply_id')
+            ->where('p.created_at', '>=', now()->subDays(30))->where('p.updated_at', '>=', $since)->limit(self::NEW)->pluck('r.user_id')->all();
+        array_push($who, ...$best);
+        array_push($this->brought, ...($this->calm() ? array_filter($best) : []));
         array_push($who, ...$this->db->table('course_enrollments')->where('completed_at', '>=', $since)->limit(self::NEW)->pluck('user_id')->all());
 
         return array_values(array_unique(array_map(intval(...), array_filter($who))));
@@ -275,6 +291,7 @@ final class Rounds
             return [];
         }
         $rows = $this->rows($source)->where('t.id', '>', $to)->orderBy('t.id')->limit(self::NEW)->get();
+        $this->noteOld($rows);
         if ($rows->count() === self::NEW) {
             $this->state['to'][$source] = (int) $this->db->table($source)->max('id');
             unset($this->state['rounded']);
@@ -299,6 +316,27 @@ final class Rounds
     }
 
     /**
+     * A row that's new and has a day from long before the last run was brought in. One that waited for a moderator got a new day with their yes.
+     *
+     * @param  Collection<int, \stdClass>  $rows
+     */
+    private function noteOld(Collection $rows): void
+    {
+        $last = now()->setTimestamp(($this->state['changed'] ?? now()->getTimestamp()) - self::LATE)->toDateTimeString();
+        foreach ($rows as $row) {
+            if ($row->who !== null && ! ($row->held ?? false) && $row->day !== null && $row->day < $last) {
+                $this->brought[] = (int) $row->who;
+                $this->state['brought'] = now()->getTimestamp();
+            }
+        }
+    }
+
+    private function calm(): bool
+    {
+        return ($this->state['brought'] ?? 0) > now()->getTimestamp() - self::CALM;
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $new
      * @return list<int|null>
      */
@@ -307,6 +345,7 @@ final class Rounds
         $list = fn (): Builder => $this->db->table('forumwright_badges_again')->where('source', $source);
         $old = $list()->orderByDesc('id')->limit(2000)->pluck('waiting', 'row_id');
         $found = $old->isEmpty() ? collect() : $this->rows($source)->whereIn('t.id', $old->keys()->all())->get();
+        $this->noteOld($found);
         $still = $found->filter(fn ($row) => $row->held ?? false);
         foreach ($still as $row) { // a gap that turned out to wait for approval
             $new[(int) $row->id] ??= ['source' => $source, 'row_id' => (int) $row->id, 'waiting' => true, 'at' => now()];
@@ -323,18 +362,18 @@ final class Rounds
         return $found->diffKeys($still)->pluck('who')->all();
     }
 
-    /** Each row's number, and whose badge it may count for: who wrote it, whose post got the reaction, who runs the group. */
+    /** Each row's number and day, and whose badge it may count for: who wrote it, whose post got the reaction, who runs the group. */
     private function rows(string $source): Builder
     {
         $q = $this->db->table($source.' as t');
         $w = $this->db->getQueryGrammar()->wrap(...);
 
         return match ($source) {
-            'posts', 'replies' => $q->select(['t.id', 't.user_id as who', 't.held_at as held']),
+            'posts', 'replies' => $q->select(['t.id', 't.user_id as who', 't.held_at as held', 't.created_at as day']),
             'reactions' => $q->leftJoin('posts as p', fn ($j) => $j->on('p.id', '=', 't.subject_id')->where('t.subject_type', 'post'))
                 ->leftJoin('replies as r', fn ($j) => $j->on('r.id', '=', 't.subject_id')->where('t.subject_type', 'reply'))
-                ->selectRaw("{$w('t.id')}, coalesce({$w('p.user_id')}, {$w('r.user_id')}) as who"),
-            default => $q->leftJoin('group_members as o', fn ($j) => $j->on('o.group_id', '=', 't.group_id')->where('o.role', 'owner'))->select(['t.id', 'o.user_id as who']),
+                ->selectRaw("{$w('t.id')}, {$w('t.created_at')} as day, coalesce({$w('p.user_id')}, {$w('r.user_id')}) as who"),
+            default => $q->leftJoin('group_members as o', fn ($j) => $j->on('o.group_id', '=', 't.group_id')->where('o.role', 'owner'))->select(['t.id', 't.created_at as day', 'o.user_id as who']),
         };
     }
 }

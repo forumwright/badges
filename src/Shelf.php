@@ -167,13 +167,13 @@ final class Shelf
             ->sortBy([fn (Held $a, Held $b) => ($a->place ?? 9) <=> ($b->place ?? 9), fn (Held $a, Held $b) => $b->since <=> $a->since, fn (Held $a, Held $b) => $a->badge->position <=> $b->badge->position])->values();
     }
 
-    /** @return LengthAwarePaginator<int, Held> who has it, highest level first, without people this reader muted */
+    /** @return LengthAwarePaginator<int, Held> who has it, by number or highest level first, without people this reader muted */
     public function people(Badge $badge, ?User $reader, ?int $level, int $each = 20): LengthAwarePaginator
     {
         $page = max(1, LengthAwarePaginator::resolveCurrentPage());
         $rows = Held::query()->now()->where('badge_id', $badge->id)->where('hidden', false)->when($level !== null, fn ($q) => $q->where('level', $level))
             ->whereHas('user', fn ($q) => $q->active())->whereNotIn('user_id', $this->apart($reader))
-            ->with('user:id,handle,display_name,avatar_path')->orderByDesc('level')->orderByDesc('since')->orderByDesc('id')
+            ->with('user:id,handle,display_name,avatar_path')->when($badge->numbered, fn ($q) => $q->orderByRaw('case when '.$this->db->getQueryGrammar()->wrap('number').' is null then 1 else 0 end')->orderBy('number'))->orderByDesc('level')->orderByDesc('since')->orderByDesc('id')
             ->forPage($page, $each)->get();
         $counts = $this->counts()[$badge->id] ?? [];
 

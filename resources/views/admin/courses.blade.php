@@ -38,7 +38,7 @@
             </div>
         @empty<p class="bga-pad bga-mu">Nothing found for “{{ $find }}”.</p>@endforelse
     </section>
-    @if ($rows->hasPages()){{ $rows->links() }}@endif
+    @if ($rows->hasPages())<x-filament::pagination :paginator="$rows" />@endif
     @endif
 
     <section class="bga-card"><h3 class="bga-head"><span>How people tell them from yours</span></h3><div class="bga-four">

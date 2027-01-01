@@ -1,4 +1,4 @@
-@extends('forumwright::layouts.app', ['title' => $badge->name, 'description' => trim(($badge->forCourse() === null ? '' : $badge->forCourse().'. ').$badge->line)])
+@extends('forumwright::layouts.app', ['title' => $badge->name, 'description' => trim(($badge->forCourse() === null ? '' : $badge->forCourse().'. ').$badge->lineFor(false))])
 
 @php
     use Forumwright\Badges\Badge;
@@ -12,12 +12,15 @@
     <section class="badges-hero is-one" style="--b: {{ $badge->color }}">
         <div class="badges-say">
             <h1>{{ $badge->name }}</h1>
-            <p>{{ $badge->line }}</p>
+            <p>{{ $badge->lineFor($mine !== null) }}</p>
             @if ($from !== null)
                 @php $tag = $from['url'] === null ? 'span' : 'a'; @endphp
                 <{{ $tag }} class="badges-from"@if ($from['url'] !== null) href="{{ $from['url'] }}"@endif style="--c: {{ $from['color'] }}">@if ($from['cover'] !== null)<img src="{{ $from['cover'] }}" alt="">@else<i aria-hidden="true">{{ mb_strtoupper(mb_substr($from['title'], 0, 1)) }}</i>@endif<span><b>{{ $from['title'] }}</b><small>{{ $from['by'] === null ? __('badges::messages.course.from') : __('badges::messages.course.from_by', ['name' => $from['by']]) }}</small></span>@if ($from['url'] !== null)<x-fw::icon name="arrow-right" size="19" />@endif</{{ $tag }}>
             @elseif ($row !== null)
                 <p class="badges-note"><x-fw::icon name="book" size="18" /><span>{{ __('badges::messages.course.from_gone') }}</span></p>
+            @elseif ($badge->numbered)
+                @if ($mine?->shown() !== null)<p class="badges-no"><b>{{ __('badges::messages.number', ['number' => $mine->shown()]) }}</b>{{ __('badges::messages.number_you', ['name' => $me->firstName()]) }}</p>
+                @else<p class="badges-note"><x-fw::icon name="medal" size="18" /><span>{{ __('badges::messages.number_each') }}</span></p>@endif
             @elseif ($badge->rule === null)
                 <p class="badges-note"><x-fw::icon name="heart" size="18" /><span>{{ __('badges::messages.by_team_why') }}</span></p>
             @elseif ($line !== null)
@@ -34,6 +37,7 @@
         </div>
         @if ($badge->levels)
             <ul class="badges-three">@foreach (Badge::LEVELS as $l => $name)<li><x-badges::medal :badge="$badge" :level="$l" :size="[1 => 112, 2 => 134, 3 => 158][$l]" /><b>{{ __('badges::messages.level_'.$name) }}</b><small>{{ trans_choice('badges::messages.people', $counts[$l] ?? 0, ['count' => number_format($counts[$l] ?? 0)]) }}</small></li>@endforeach</ul>
+        @elseif ($mine?->shown() !== null)<div class="badges-big" aria-hidden="true"><x-badges::medal :badge="$badge" :number="$mine->shown()" size="240" /></div>
         @else<div class="badges-fan" aria-hidden="true"><x-badges::medal :badge="$badge" size="200" /></div>@endif
     </section>
 
@@ -53,7 +57,15 @@
             $me?->can('badges.manage') && $me->can('admin.access') ? ['label' => __('badges::messages.happened'), 'icon' => 'history', 'href' => \Forumwright\Badges\Admin\HistoryAdmin::getUrl(['who' => $h->user->handle], panel: 'admin')] : null,
             ['label' => __('badges::messages.take'), 'icon' => 'undo', 'tone' => 'danger', 'href' => $badge->url().'?take='.$h->user_id],
         ])); @endphp
-        @if ($people->isNotEmpty() && $badge->rule === null && $row === null)
+        @if ($people->isNotEmpty() && $badge->numbered)
+            <ul class="badges-wall" style="--b: {{ $badge->color }}">
+                @foreach ($people as $h)
+                    <li @class(['is-me' => $h->user_id === $me?->id])><x-badges::medal :badge="$badge" :number="$h->number" size="104" />
+                        <span class="badges-person"><x-fw::avatar :member="$h->user" :size="26" alt="" /><a href="{{ $h->user->profileUrl() }}">@if ($h->number !== null)<span class="sr-only">{{ __('badges::messages.number', ['number' => $h->number]) }}, </span>@endif{{ $h->user->display_name }}</a></span>
+                        @if ($gives)<x-fw::menu :label="__('badges::messages.more_for_row', ['name' => $h->user->display_name])" :items="$menu($h)" />@endif</li>
+                @endforeach
+            </ul>
+        @elseif ($people->isNotEmpty() && $badge->rule === null && $row === null)
             <div class="badges-quotes">
                 @foreach ($people as $h)
                     <article class="fw-card badges-quote" style="--b: {{ $badge->color }}">

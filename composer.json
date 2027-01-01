@@ -29,6 +29,7 @@
                 "Twelve drawn badges to start with, and your own",
                 "Eight rules that give them, or give one by hand with a few words on why",
                 "A badge for finishing a course, made by whoever teaches it",
+                "A badge that comes with something people buy, with the purchase’s own number (with Pro)",
                 "A page with every badge and the people who have it",
                 "A badge beside each name, a shelf on profiles and a link in the menu",
                 "Word of a new badge in the bell and by email",
@@ -36,7 +37,7 @@
                 "Three permissions: give badges, make and change badges, and make a badge for their own courses"
             ],
             "data": [
-                "We keep who has which badge, since when, who gave it and why, and who made a course’s badge.",
+                "We keep who has which badge, since when, who gave it and why, whether it came with a purchase and that purchase’s number, and who made a course’s badge.",
                 "Members can download what’s theirs. When an account is erased, its badges go. Badges it gave to others stay, without its name.",
                 "Nothing is sent to other sites."
             ]
